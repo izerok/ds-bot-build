@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BackHandler, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { BackHandler, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
 import { ErrorBoundary } from '../ui/error-boundary.tsx'
@@ -55,16 +55,21 @@ export function Drawer({ width, edgeEnabled = true, backOpens = true, content, c
 
   const edgePan = useMemo(() => Gesture.Pan()
     .enabled(!shown && edgeEnabled)
-    .activeOffsetX(24)
+    .activeOffsetX(16)
     .failOffsetX(-8)
-    .failOffsetY([-12, 12])
+    .failOffsetY([-16, 16])
     .onTouchesDown((e, manager) => {
       // Leave the system back edge alone; never claim starts in the right half.
+      // On iOS Chat is the root screen, so the edge has no back gesture to
+      // protect and a swipe may start right at the edge.
       const start = e.allTouches[0]
-      if (e.numberOfTouches !== 1 || !start || start.absoluteX < 20 || start.absoluteX > screenWidth / 2) manager.fail()
+      const minEdge = Platform.OS === 'ios' ? 0 : 20
+      if (e.numberOfTouches !== 1 || !start || start.absoluteX < minEdge || start.absoluteX > screenWidth / 2) manager.fail()
     })
-    .onEnd(e => { if (e.translationX >= 60 || e.velocityX > 350) runOnJS(open)() }),
-  [shown, edgeEnabled, screenWidth, open])
+    .onUpdate(e => { x.value = -width + Math.min(width, Math.max(0, e.translationX)) })
+    .onEnd(e => { if (e.translationX >= 60 || e.velocityX > 350) runOnJS(open)(); else runOnJS(snapTo)(-width) })
+    .onFinalize((_e, success) => { if (!success) runOnJS(snapTo)(-width) }),
+  [shown, edgeEnabled, screenWidth, width, open, snapTo, x])
 
   const drawerPan = useMemo(() => Gesture.Pan()
     .enabled(shown)
