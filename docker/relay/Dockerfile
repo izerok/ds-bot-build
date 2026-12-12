@@ -23,6 +23,7 @@ COPY ds-bot/package.json ./ds-bot/package.json
 # version is read by app.config.js.
 COPY ds-bot/src/client ./ds-bot/src/client
 COPY ds-bot/src/shared ./ds-bot/src/shared
+COPY ds-bot/src/deep-view ./ds-bot/src/deep-view
 COPY link/package.json link/package-lock.json ./link/
 COPY mobile/package.json mobile/package-lock.json ./mobile/
 RUN npm ci --no-fund --no-audit --prefix link \
