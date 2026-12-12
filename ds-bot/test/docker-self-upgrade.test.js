@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { newestForkRelease, versionOfForkTag } from '../src/host/docker-self-upgrade.js'
+import { cloneContainerConfig, splitImageTag, waitHealthy } from '../../docker/self-upgrade-helper.mjs'
+
+test('versionOfForkTag strips the fork suffix and rejects other tags', () => {
+  assert.equal(versionOfForkTag('v0.4.13-alpha.1-fork.2'), '0.4.13-alpha.1')
+  assert.equal(versionOfForkTag('v0.4.13-fork.1'), '0.4.13')
+  assert.equal(versionOfForkTag('v0.4.13-alpha.1'), null)
+  assert.equal(versionOfForkTag('v0.4.13-fork'), null)
+  assert.equal(versionOfForkTag('latest'), null)
+  assert.equal(versionOfForkTag(null), null)
+})
+
+test('newestForkRelease picks the highest version, skipping drafts and foreign tags', () => {
+  const best = newestForkRelease([
+    { tag_name: 'v0.4.10-fork.1', html_url: 'https://example.test/1' },
+    { tag_name: 'v0.4.13-alpha.1-fork.1', html_url: 'https://example.test/2' },
+    { tag_name: 'v0.4.13-alpha.1-fork.2', html_url: 'https://example.test/3' },
+    { tag_name: 'v9.9.9-fork.1', draft: true },
+    { tag_name: 'v9.9.9' },
+  ])
+  assert.equal(best.version, '0.4.13-alpha.1')
+  assert.equal(best.tag, 'v0.4.13-alpha.1-fork.2')
+  assert.equal(newestForkRelease([]), null)
+  assert.equal(newestForkRelease(null), null)
+  // A stable release outranks its own prereleases.
+  assert.equal(newestForkRelease([
+    { tag_name: 'v0.4.13-alpha.9-fork.1' },
+    { tag_name: 'v0.4.13-fork.1' },
+  ]).version, '0.4.13')
+})
+
+test('splitImageTag handles registries with ports and missing tags', () => {
+  assert.deepEqual(splitImageTag('ghcr.io/izerok/ds-bot:latest'), ['ghcr.io/izerok/ds-bot', 'latest'])
+  assert.deepEqual(splitImageTag('localhost:5000/ds-bot'), ['localhost:5000/ds-bot', 'latest'])
+  assert.deepEqual(splitImageTag('ds-bot'), ['ds-bot', 'latest'])
+})
+
+test('cloneContainerConfig clones env, mounts, ports and networks onto the new image', () => {
+  const inspect = {
+    Id: 'abcdef1234567890',
+    Name: '/ds-bot',
+    Config: {
+      Image: 'ghcr.io/izerok/ds-bot:latest',
+      Hostname: 'abcdef123456',
+      Env: ['DSH_HOME=/data', 'DEEPSEEK_API_KEY=placeholder'],
+      Labels: { 'com.docker.compose.service': 'ds-bot' },
+      ExposedPorts: { '3080/tcp': {} },
+      OnBuild: ['RUN true'],
+    },
+    HostConfig: {
+      Binds: ['/srv/data:/data', '/var/run/docker.sock:/var/run/docker.sock'],
+      PortBindings: { '3080/tcp': [{ HostPort: '13080' }] },
+      RestartPolicy: { Name: 'unless-stopped' },
+      NetworkMode: 'app_default',
+      Links: ['/old:/ds-bot/old'],
+    },
+    NetworkSettings: {
+      Networks: {
+        app_default: { IPAddress: '172.20.0.2', Aliases: ['abcdef123456', 'ds-bot'] },
+        extra_net: { IPAddress: '172.21.0.2', Aliases: ['ds-bot'] },
+      },
+    },
+  }
+  const { body, extraNetworks } = cloneContainerConfig(inspect, 'ghcr.io/izerok/ds-bot:latest')
+  assert.equal(body.Image, 'ghcr.io/izerok/ds-bot:latest')
+  assert.equal(body.Hostname, undefined)
+  assert.equal(body.OnBuild, undefined)
+  assert.deepEqual(body.Env, inspect.Config.Env)
+  assert.deepEqual(body.HostConfig.Binds, inspect.HostConfig.Binds)
+  assert.deepEqual(body.HostConfig.PortBindings, inspect.HostConfig.PortBindings)
+  assert.deepEqual(body.HostConfig.RestartPolicy, { Name: 'unless-stopped' })
+  assert.equal(body.HostConfig.Links, undefined)
+  assert.deepEqual(Object.keys(body.NetworkingConfig.EndpointsConfig), ['app_default'])
+  assert.deepEqual(body.NetworkingConfig.EndpointsConfig.app_default.Aliases, ['ds-bot'])
+  assert.deepEqual(extraNetworks.map(net => net.name), ['extra_net'])
+})
+
+test('waitHealthy resolves on the first HTTP answer and fails fast on exit', async () => {
+  const running = {
+    State: { Status: 'running', Running: true },
+    Config: { Env: ['DSH_LISTEN_PORT=3080'] },
+    NetworkSettings: { Networks: { app_default: { IPAddress: '172.20.0.2' } } },
+  }
+  let probes = 0
+  await waitHealthy('x', 10_000, {
+    inspect: async () => running,
+    probe: async () => { probes += 1; return probes >= 2 },
+  })
+  assert.equal(probes, 2)
+  await assert.rejects(
+    waitHealthy('x', 10_000, {
+      inspect: async () => ({ State: { Status: 'exited', Running: false, ExitCode: 1 }, Config: {}, NetworkSettings: {} }),
+      probe: async () => false,
+    }),
+    /container exited \(exit code 1\)/,
+  )
+})

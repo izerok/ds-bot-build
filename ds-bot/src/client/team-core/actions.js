@@ -675,6 +675,8 @@ export function teamActions({ call, after, partFor, roster, ui, live, cards, hel
     telemetryClearLog: () => call('telemetry-clear-log'),
     telemetryClientError: payload => call('telemetry-client-error', payload).catch(() => {}),
     repoStars: () => call('repo-stars'),
+    dockerUpdateCheck: fresh => call('docker-update-check', { fresh: fresh === true }),
+    dockerSelfUpgrade: () => call('docker-self-upgrade'),
     // A failed action away from any form (a menu, the palette) shows as a toast.
     reportError: (error, where = 'action') => {
       noteClientError(where, error)

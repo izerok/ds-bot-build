@@ -48,6 +48,7 @@ COPY --from=build /opt/ds-bot/ds-bot.tgz /opt/ds-bot/ds-bot.tgz
 RUN ln -s /opt/ds-bot/ds-bot.tgz /tmp/ds-bot.tgz
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY docker/docker.patch.yml /opt/ds-bot/docker.patch.yml
+COPY docker/self-upgrade-helper.mjs /opt/ds-bot/self-upgrade-helper.mjs
 
 ENV DSH_HOME=/data \
     DSH_PERMISSION_MODE=danger-full-access \
