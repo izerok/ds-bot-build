@@ -96,6 +96,10 @@ export const COMPUTER_ONLY_ENDPOINTS = new Set([
   'local-agent-login-submit',
   'local-agent-login-cancel',
   'local-agent-logout',
+  // Fork container self-upgrade restarts this computer's Docker container;
+  // a paired phone or browser must never trigger or probe it.
+  'docker-update-check',
+  'docker-self-upgrade',
   // Quota probing runs the CLI on this computer against its local credentials.
   'local-agent-quota',
   'local-agent-quotas',

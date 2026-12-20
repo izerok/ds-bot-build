@@ -490,6 +490,10 @@ export interface HostRuntime {
   dispatchNote: any
   /** @owner src/host/parts.js */
   displayItems: any
+  /** @owner src/host/docker-self-upgrade.js */
+  dockerSelfUpgrade: any
+  /** @owner src/host/docker-self-upgrade.js */
+  dockerUpdateCheck: any
   /** @owner src/host/turns.js */
   doingOf: any
   /** @owner src/host/dsh-adapter.js */

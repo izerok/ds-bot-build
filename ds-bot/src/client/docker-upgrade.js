@@ -23,8 +23,10 @@ export function DockerUpgradeRow({ actions, run, Row }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const timer = useRef(null)
-  const refresh = fresh => actions.dockerUpdateCheck(fresh)
-    .then(value => { setState(previous => ({ ...value, phase: previous?.phase })); return value })
+  const refresh = fresh => (typeof actions.dockerUpdateCheck === 'function'
+    ? actions.dockerUpdateCheck(fresh)
+    : Promise.resolve(null))
+    .then(value => { if (value) setState(previous => ({ ...value, phase: previous?.phase })); return value })
     .catch(() => null)
   useEffect(() => {
     void refresh(false)

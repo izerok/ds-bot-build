@@ -88926,8 +88926,8 @@ function DockerUpgradeRow({ actions, run: run2, Row: Row4 }) {
   const [confirming, setConfirming] = (0, import_react76.useState)(false);
   const [busy, setBusy] = (0, import_react76.useState)(false);
   const timer3 = (0, import_react76.useRef)(null);
-  const refresh = (fresh) => actions.dockerUpdateCheck(fresh).then((value) => {
-    setState((previous) => ({ ...value, phase: previous?.phase }));
+  const refresh = (fresh) => (typeof actions.dockerUpdateCheck === "function" ? actions.dockerUpdateCheck(fresh) : Promise.resolve(null)).then((value) => {
+    if (value) setState((previous) => ({ ...value, phase: previous?.phase }));
     return value;
   }).catch(() => null);
   (0, import_react76.useEffect)(() => {
