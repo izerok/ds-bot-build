@@ -48,17 +48,26 @@ export const WEB_ACCESS_PORT = 3080
 // desktop app. LAN exposure needs the same explicit confirmation the API
 // page's bind change uses. In Docker the published port already is the
 // boundary, so the switches are desktop-only (applicable: false there).
+export const validWebAccessPort = port => Number.isInteger(port) && port >= 1024 && port <= 65535
+
 export function webAccessSettings(home) {
   try {
     const value = JSON.parse(readFileSync(join(home, WEB_ACCESS_FILE), 'utf8'))
-    return { web: value.web === true, lan: value.lan === true && value.web === true }
+    return {
+      web: value.web === true,
+      lan: value.lan === true && value.web === true,
+      port: validWebAccessPort(value.port) ? value.port : WEB_ACCESS_PORT,
+    }
   } catch {
-    return { web: false, lan: false }
+    return { web: false, lan: false, port: WEB_ACCESS_PORT }
   }
 }
 
-export function setWebAccessSettings(home, { web, lan, confirmLan }) {
-  const next = { web: web === true, lan: lan === true }
+export function setWebAccessSettings(home, { web, lan, confirmLan, port }) {
+  const next = { web: web === true, lan: lan === true, port: port === undefined ? webAccessSettings(home).port : port }
+  if (!validWebAccessPort(next.port)) {
+    throw Object.assign(new Error('Port must be a whole number from 1024 to 65535'), { code: 'bot/invalid' })
+  }
   if (next.lan && !next.web) throw Object.assign(new Error('LAN access needs Web access on first'), { code: 'bot/invalid' })
   if (next.lan && confirmLan !== true && !webAccessSettings(home).lan) {
     throw Object.assign(new Error('LAN exposure needs explicit confirmation'), { code: 'bot/invalid' })
@@ -263,8 +272,8 @@ export function install(rt) {
     dockerSelfUpgrade: startUpgrade,
     dockerNoAuth: () => ({ applicable: inDocker, enabled: noAuthEnabled(rt.home) }),
     setDockerNoAuth: enabled => ({ applicable: inDocker, enabled: setNoAuthEnabled(rt.home, enabled) }),
-    webAccess: () => ({ applicable: !inDocker, port: WEB_ACCESS_PORT, ...webAccessSettings(rt.home) }),
-    setWebAccess: body => ({ applicable: !inDocker, port: WEB_ACCESS_PORT, ...setWebAccessSettings(rt.home, body ?? {}) }),
+    webAccess: () => ({ applicable: !inDocker, ...webAccessSettings(rt.home) }),
+    setWebAccess: body => ({ applicable: !inDocker, ...setWebAccessSettings(rt.home, body ?? {}) }),
   })
 }
 

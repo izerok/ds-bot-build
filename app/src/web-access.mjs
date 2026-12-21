@@ -19,9 +19,13 @@ export function readWebAccess(env = process.env) {
   const dshHome = resolve(env.DSH_HOME?.trim() ? env.DSH_HOME : join(homedir(), '.dsh'))
   try {
     const value = JSON.parse(readFileSync(join(dshHome, 'bot', 'web-access.json'), 'utf8'))
-    return { web: value.web === true, lan: value.lan === true && value.web === true }
+    return {
+      web: value.web === true,
+      lan: value.lan === true && value.web === true,
+      port: Number.isInteger(value.port) && value.port >= 1024 && value.port <= 65535 ? value.port : WEB_ACCESS_PORT,
+    }
   } catch {
-    return { web: false, lan: false }
+    return { web: false, lan: false, port: WEB_ACCESS_PORT }
   }
 }
 
@@ -38,8 +42,9 @@ export function lanAddress(interfaces = networkInterfaces()) {
 export function webAccessBinds(settings, address = null) {
   if (address === null) address = lanAddress()
   if (settings.web !== true) return []
-  const binds = [{ host: '127.0.0.1', port: WEB_ACCESS_PORT }]
-  if (settings.lan === true && typeof address === 'string') binds.push({ host: address, port: WEB_ACCESS_PORT })
+  const port = Number.isInteger(settings.port) ? settings.port : WEB_ACCESS_PORT
+  const binds = [{ host: '127.0.0.1', port }]
+  if (settings.lan === true && typeof address === 'string') binds.push({ host: address, port })
   return binds
 }
 
@@ -97,7 +102,7 @@ export function startWebAccessProxy({ settings, targetPort, log = () => {} }) {
       upstream.on('error', () => socket.destroy())
       socket.on('error', () => upstream.destroy())
     })
-    server.on('error', error => log(`web access proxy ${bind.host}:${bind.port} failed: ${error.message}`))
+    server.on('error', error => log(`web access proxy ${bind.host}:${bind.port} failed: ${error.code === 'EADDRINUSE' ? `port ${bind.port} is already in use; pick another port in Settings` : error.message}`))
     server.listen(bind.port, bind.host, () => log(`web access at http://${bind.host}:${bind.port}/`))
     servers.push(server)
   }

@@ -128,26 +128,44 @@ export const webAccessWarning = state => state?.lan === true
 export function WebAccessRows({ actions, run, Row, Switch }) {
   const [state, setState] = useState(null)
   const [confirmLan, setConfirmLan] = useState(false)
+  const [port, setPort] = useState('')
+  const [portError, setPortError] = useState(false)
   useEffect(() => {
     if (typeof actions.webAccess !== 'function') return
     let live = true
-    actions.webAccess().then(value => { if (live && value) setState(value) }).catch(() => {})
+    actions.webAccess().then(value => {
+      if (live && value) { setState(value); setPort(String(value.port ?? 3080)) }
+    }).catch(() => {})
     return () => { live = false }
   }, [])
   if (state?.applicable !== true || !Switch) return null
-  const apply = next => run(actions.setWebAccess(next)).then(done => {
+  const apply = next => run(actions.setWebAccess({ port: state.port, ...next })).then(done => {
     if (done) setState(previous => ({ ...previous, ...next }))
   })
+  const savePort = () => {
+    const value = Number(port)
+    if (!Number.isInteger(value) || value < 1024 || value > 65535) { setPortError(true); return }
+    setPortError(false)
+    apply({ web: state.web === true, lan: state.lan === true, confirmLan: true, port: value })
+  }
   return [
     h(Row, {
       key: 'web-access',
       label: t('Web access'),
       hint: t('Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.', { port: state.port }),
-    }, h(Switch, {
-      label: t('Web access'),
-      on: state.web === true,
-      onChange: on => apply({ web: on, lan: on ? state.lan === true : false, confirmLan }),
-    })),
+    },
+      h('span', { className: 'bt-set-hint' },
+        h('input', {
+          type: 'number', min: 1024, max: 65535, value: port, 'aria-label': t('Web access port'),
+          style: { width: 76 }, onChange: e => setPort(e.target.value),
+        }),
+        h('button', { type: 'button', className: 'bt-soft bt-soft-sm', onClick: savePort }, t('Save port')),
+        portError ? h('span', { role: 'alert' }, t('Port must be a whole number from 1024 to 65535')) : null),
+      h(Switch, {
+        label: t('Web access'),
+        on: state.web === true,
+        onChange: on => apply({ web: on, lan: on ? state.lan === true : false, confirmLan }),
+      })),
     h(Row, {
       key: 'lan-access',
       label: t('LAN access'),

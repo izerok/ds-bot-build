@@ -2009,6 +2009,9 @@ var init_zh = __esm({
       "No-login access": "免登录访问",
       "Web access": "Web 访问",
       "LAN access": "局域网访问",
+      "Web access port": "Web 访问端口",
+      "Save port": "保存端口",
+      "Port must be a whole number from 1024 to 65535": "端口必须是 1024 到 65535 的整数",
       "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "在本机 {port} 端口提供 Web 界面，浏览器可打开。重启桌面端后生效。",
       "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "同时在局域网地址提供 Web 界面。仍需 token 登录。重启桌面端后生效。",
       "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "警告：局域网内任何人都能打开登录页。若免登录访问同时开启，局域网内任何人都是 owner。绝不要把这个端口暴露到公网。",
@@ -6243,6 +6246,9 @@ var init_ja = __esm({
       "No-login access": "ログインなしアクセス",
       "Web access": "Web アクセス",
       "LAN access": "LAN アクセス",
+      "Web access port": "Web アクセスポート",
+      "Save port": "ポートを保存",
+      "Port must be a whole number from 1024 to 65535": "ポートは 1024〜65535 の整数にしてください",
       "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "このコンピュータのポート {port} で Web UI を提供し、ブラウザで開けるようにします。デスクトップアプリ再起動後に反映。",
       "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "LAN アドレスでも Web UI を提供します。トークンログインは引き続き必要です。再起動後に反映。",
       "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "警告：LAN 内の誰でもログインページを開けます。ログインなしアクセスもオンなら、LAN 内の誰でも所有者になります。このポートを公開インターネットに出さないでください。",
@@ -10954,6 +10960,9 @@ var init_ko = __esm({
       "No-login access": "로그인 없는 접근",
       "Web access": "웹 접근",
       "LAN access": "LAN 접근",
+      "Web access port": "웹 접근 포트",
+      "Save port": "포트 저장",
+      "Port must be a whole number from 1024 to 65535": "포트는 1024~65535 사이의 정수여야 합니다",
       "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "이 컴퓨터의 {port} 포트에서 웹 UI를 제공해 브라우저로 열 수 있게 합니다. 데스크톱 앱 재시작 후 적용.",
       "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "LAN 주소에서도 웹 UI를 제공합니다. 토큰 로그인은 그대로 적용됩니다. 재시작 후 적용.",
       "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "경고: LAN 안의 누구나 로그인 페이지를 열 수 있습니다. 로그인 없는 접근도 켜져 있으면 LAN 안의 누구나 소유자입니다. 이 포트를 공개 인터넷에 절대 노출하지 마세요.",
@@ -15705,6 +15714,9 @@ var init_es = __esm({
       "No-login access": "Acceso sin inicio de sesión",
       "Web access": "Acceso web",
       "LAN access": "Acceso LAN",
+      "Web access port": "Puerto de acceso web",
+      "Save port": "Guardar puerto",
+      "Port must be a whole number from 1024 to 65535": "El puerto debe ser un entero de 1024 a 65535",
       "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "Servir la interfaz web en este equipo en el puerto {port} para abrirla en un navegador. Se aplica al reiniciar la app de escritorio.",
       "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "Servir también la interfaz web en tu dirección LAN. El inicio con token sigue aplicando. Se aplica al reiniciar la app.",
       "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "Aviso: cualquiera en tu LAN puede abrir la página de inicio. Si el acceso sin inicio también está activado, cualquiera en la LAN es el propietario. Nunca expongas este puerto a internet público.",
@@ -20451,6 +20463,9 @@ var init_fr = __esm({
       "No-login access": "Accès sans connexion",
       "Web access": "Accès Web",
       "LAN access": "Accès LAN",
+      "Web access port": "Port d’accès Web",
+      "Save port": "Enregistrer le port",
+      "Port must be a whole number from 1024 to 65535": "Le port doit être un entier de 1024 à 65535",
       "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "Servir l’interface Web sur cet ordinateur au port {port} pour l’ouvrir dans un navigateur. Effet après redémarrage de l’app de bureau.",
       "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "Servir aussi l’interface Web sur l’adresse LAN. La connexion par jeton reste requise. Effet après redémarrage.",
       "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "Attention : quiconque sur le LAN peut ouvrir la page de connexion. Si l’accès sans connexion est aussi activé, quiconque sur le LAN est le propriétaire. N’exposez jamais ce port à Internet public.",
@@ -25162,6 +25177,9 @@ var init_de = __esm({
       "No-login access": "Zugang ohne Anmeldung",
       "Web access": "Web-Zugang",
       "LAN access": "LAN-Zugang",
+      "Web access port": "Port für Web-Zugang",
+      "Save port": "Port speichern",
+      "Port must be a whole number from 1024 to 65535": "Port muss eine ganze Zahl von 1024 bis 65535 sein",
       "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "Web-Oberfläche auf diesem Computer an Port {port} bereitstellen, damit ein Browser sie öffnen kann. Wirkt nach Neustart der Desktop-App.",
       "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "Web-Oberfläche auch an der LAN-Adresse bereitstellen. Token-Anmeldung gilt weiter. Wirkt nach Neustart der Desktop-App.",
       "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "Warnung: Jeder im LAN kann die Anmeldeseite öffnen. Ist auch der Zugang ohne Anmeldung an, ist jeder im LAN der Besitzer. Diesen Port nie ins öffentliche Internet stellen.",
@@ -88515,11 +88533,16 @@ var webAccessWarning = (state) => state?.lan === true;
 function WebAccessRows({ actions, run: run2, Row: Row4, Switch: Switch2 }) {
   const [state, setState] = (0, import_react76.useState)(null);
   const [confirmLan, setConfirmLan] = (0, import_react76.useState)(false);
+  const [port, setPort] = (0, import_react76.useState)("");
+  const [portError, setPortError] = (0, import_react76.useState)(false);
   (0, import_react76.useEffect)(() => {
     if (typeof actions.webAccess !== "function") return;
     let live2 = true;
     actions.webAccess().then((value) => {
-      if (live2 && value) setState(value);
+      if (live2 && value) {
+        setState(value);
+        setPort(String(value.port ?? 3080));
+      }
     }).catch(() => {
     });
     return () => {
@@ -88527,19 +88550,47 @@ function WebAccessRows({ actions, run: run2, Row: Row4, Switch: Switch2 }) {
     };
   }, []);
   if (state?.applicable !== true || !Switch2) return null;
-  const apply2 = (next) => run2(actions.setWebAccess(next)).then((done) => {
+  const apply2 = (next) => run2(actions.setWebAccess({ port: state.port, ...next })).then((done) => {
     if (done) setState((previous) => ({ ...previous, ...next }));
   });
+  const savePort = () => {
+    const value = Number(port);
+    if (!Number.isInteger(value) || value < 1024 || value > 65535) {
+      setPortError(true);
+      return;
+    }
+    setPortError(false);
+    apply2({ web: state.web === true, lan: state.lan === true, confirmLan: true, port: value });
+  };
   return [
-    (0, import_react76.createElement)(Row4, {
-      key: "web-access",
-      label: t("Web access"),
-      hint: t("Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.", { port: state.port })
-    }, (0, import_react76.createElement)(Switch2, {
-      label: t("Web access"),
-      on: state.web === true,
-      onChange: (on2) => apply2({ web: on2, lan: on2 ? state.lan === true : false, confirmLan })
-    })),
+    (0, import_react76.createElement)(
+      Row4,
+      {
+        key: "web-access",
+        label: t("Web access"),
+        hint: t("Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.", { port: state.port })
+      },
+      (0, import_react76.createElement)(
+        "span",
+        { className: "bt-set-hint" },
+        (0, import_react76.createElement)("input", {
+          type: "number",
+          min: 1024,
+          max: 65535,
+          value: port,
+          "aria-label": t("Web access port"),
+          style: { width: 76 },
+          onChange: (e) => setPort(e.target.value)
+        }),
+        (0, import_react76.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", onClick: savePort }, t("Save port")),
+        portError ? (0, import_react76.createElement)("span", { role: "alert" }, t("Port must be a whole number from 1024 to 65535")) : null
+      ),
+      (0, import_react76.createElement)(Switch2, {
+        label: t("Web access"),
+        on: state.web === true,
+        onChange: (on2) => apply2({ web: on2, lan: on2 ? state.lan === true : false, confirmLan })
+      })
+    ),
     (0, import_react76.createElement)(
       Row4,
       {

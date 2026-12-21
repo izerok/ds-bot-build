@@ -9,21 +9,21 @@ import { lanAddress, readWebAccess, webAccessBinds } from '../src/web-access.mjs
 test('web access defaults off and LAN requires Web', (t) => {
   const home = mkdtempSync(join(tmpdir(), 'ds-bot-web-access-'))
   t.after(() => rmSync(home, { recursive: true, force: true }))
-  assert.deepEqual(readWebAccess({ DSH_HOME: home }), { web: false, lan: false })
+  assert.deepEqual(readWebAccess({ DSH_HOME: home }), { web: false, lan: false, port: 3080 })
   mkdirSync(join(home, 'bot'))
   writeFileSync(join(home, 'bot', 'web-access.json'), JSON.stringify({ web: false, lan: true }))
-  assert.deepEqual(readWebAccess({ DSH_HOME: home }), { web: false, lan: false })
-  writeFileSync(join(home, 'bot', 'web-access.json'), JSON.stringify({ web: true, lan: true }))
-  assert.deepEqual(readWebAccess({ DSH_HOME: home }), { web: true, lan: true })
+  assert.deepEqual(readWebAccess({ DSH_HOME: home }), { web: false, lan: false, port: 3080 })
+  writeFileSync(join(home, 'bot', 'web-access.json'), JSON.stringify({ web: true, lan: true, port: 3080 }))
+  assert.deepEqual(readWebAccess({ DSH_HOME: home }), { web: true, lan: true, port: 3080 })
 })
 
 test('bind plan: loopback for Web, plus LAN address only when LAN is on', () => {
-  assert.deepEqual(webAccessBinds({ web: false, lan: false }, '192.168.1.8'), [])
-  assert.deepEqual(webAccessBinds({ web: true, lan: false }, '192.168.1.8'),
+  assert.deepEqual(webAccessBinds({ web: false, lan: false, port: 3080 }, '192.168.1.8'), [])
+  assert.deepEqual(webAccessBinds({ web: true, lan: false, port: 3080 }, '192.168.1.8'),
     [{ host: '127.0.0.1', port: 3080 }])
-  assert.deepEqual(webAccessBinds({ web: true, lan: true }, '192.168.1.8'),
+  assert.deepEqual(webAccessBinds({ web: true, lan: true, port: 3080 }, '192.168.1.8'),
     [{ host: '127.0.0.1', port: 3080 }, { host: '192.168.1.8', port: 3080 }])
-  assert.deepEqual(webAccessBinds({ web: true, lan: true }, false),
+  assert.deepEqual(webAccessBinds({ web: true, lan: true, port: 3080 }, false),
     [{ host: '127.0.0.1', port: 3080 }])
 })
 
@@ -48,4 +48,31 @@ test('origin gate: loopback and bound LAN allowed, stranger refused', async () =
   assert.equal(originAllowed('not a url', binds), false)
   // LAN off: the LAN origin is a stranger again.
   assert.equal(originAllowed('http://192.168.1.8:3080', binds.slice(0, 1)), false)
+})
+
+test('custom port from settings, invalid falls back to 3080', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'ds-bot-web-port-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  mkdirSync(join(home, 'bot'))
+  writeFileSync(join(home, 'bot', 'web-access.json'), JSON.stringify({ web: true, lan: false, port: 18080 }))
+  assert.equal(readWebAccess({ DSH_HOME: home }).port, 18080)
+  assert.deepEqual(webAccessBinds(readWebAccess({ DSH_HOME: home }), false), [{ host: '127.0.0.1', port: 18080 }])
+  writeFileSync(join(home, 'bot', 'web-access.json'), JSON.stringify({ web: true, port: 80 }))
+  assert.equal(readWebAccess({ DSH_HOME: home }).port, 3080)
+})
+
+test('occupied port logs a clear error instead of silently moving', async (t) => {
+  const { createServer } = await import('node:http')
+  const { startWebAccessProxy } = await import('../src/web-access.mjs')
+  const blocker = createServer()
+  await new Promise(resolve => blocker.listen(0, '127.0.0.1', resolve))
+  t.after(() => blocker.close())
+  const port = blocker.address().port
+  const logs = []
+  const servers = startWebAccessProxy({
+    settings: { web: true, lan: false, port }, targetPort: 1, log: message => logs.push(message),
+  })
+  t.after(() => servers.forEach(server => server.close()))
+  await new Promise(resolve => setTimeout(resolve, 300))
+  assert.match(logs.join('\n'), /already in use; pick another port/)
 })
