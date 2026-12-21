@@ -35,3 +35,17 @@ test('lanAddress picks the first external IPv4', () => {
   }), '192.168.1.8')
   assert.equal(lanAddress({ lo: [{ family: 'IPv4', internal: true, address: '127.0.0.1' }] }), undefined)
 })
+
+test('origin gate: loopback and bound LAN allowed, stranger refused', async () => {
+  const { originAllowed } = await import('../src/web-access.mjs')
+  const binds = [{ host: '127.0.0.1', port: 3080 }, { host: '192.168.1.8', port: 3080 }]
+  assert.equal(originAllowed(undefined, binds), true)
+  assert.equal(originAllowed('http://127.0.0.1:3080', binds), true)
+  assert.equal(originAllowed('http://localhost:3080', binds), true)
+  assert.equal(originAllowed('http://192.168.1.8:3080', binds), true)
+  assert.equal(originAllowed('http://192.168.1.99:3080', binds), false)
+  assert.equal(originAllowed('https://evil.example', binds), false)
+  assert.equal(originAllowed('not a url', binds), false)
+  // LAN off: the LAN origin is a stranger again.
+  assert.equal(originAllowed('http://192.168.1.8:3080', binds.slice(0, 1)), false)
+})

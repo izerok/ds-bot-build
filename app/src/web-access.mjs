@@ -43,13 +43,37 @@ export function webAccessBinds(settings, address = null) {
   return binds
 }
 
+// Origin gate: DSH checks Host/Origin against its trusted-host allowlist,
+// so the proxy rewrites both to the loopback origin — but only for origins
+// that are this machine (loopback or the bound LAN address). A stranger
+// Origin is refused outright; this never becomes allow-any-origin.
+export function originAllowed(origin, binds) {
+  if (origin === undefined || origin === '') return true
+  let host
+  try { host = new URL(origin).hostname.toLowerCase() } catch { return false }
+  if (host === '127.0.0.1' || host === 'localhost' || host === '::1') return true
+  return binds.some(bind => bind.host === host)
+}
+
 export function startWebAccessProxy({ settings, targetPort, log = () => {} }) {
+  const binds = webAccessBinds(settings)
   const servers = []
-  for (const bind of webAccessBinds(settings)) {
+  for (const bind of binds) {
     const server = createServer((req, res) => {
+      if (!originAllowed(req.headers.origin, binds)) {
+        res.writeHead(403); res.end(); return
+      }
+      const headers = { ...req.headers, host: `127.0.0.1:${targetPort}` }
+      if (headers.origin) headers.origin = `http://127.0.0.1:${targetPort}`
+      if (headers.referer) {
+        try {
+          const referer = new URL(headers.referer)
+          referer.protocol = 'http:'; referer.hostname = '127.0.0.1'; referer.port = String(targetPort)
+          headers.referer = referer.href
+        } catch { delete headers.referer }
+      }
       const upstream = httpRequest({
-        host: '127.0.0.1', port: targetPort, method: req.method, path: req.url,
-        headers: { ...req.headers, host: `127.0.0.1:${targetPort}` },
+        host: '127.0.0.1', port: targetPort, method: req.method, path: req.url, headers,
       }, (answer) => {
         res.writeHead(answer.statusCode ?? 502, answer.headers)
         answer.pipe(res)
@@ -58,10 +82,13 @@ export function startWebAccessProxy({ settings, targetPort, log = () => {} }) {
       req.pipe(upstream)
     })
     server.on('upgrade', (req, socket, head) => {
+      if (!originAllowed(req.headers.origin, binds)) { socket.destroy(); return }
       const upstream = connect(targetPort, '127.0.0.1', () => {
         const lines = [`${req.method} ${req.url} HTTP/${req.httpVersion}`]
         for (const [name, value] of Object.entries(req.headers)) {
-          lines.push(`${name}: ${name === 'host' ? `127.0.0.1:${targetPort}` : value}`)
+          const rewritten = name === 'host' ? `127.0.0.1:${targetPort}`
+            : name === 'origin' ? `http://127.0.0.1:${targetPort}` : value
+          lines.push(`${name}: ${rewritten}`)
         }
         upstream.write(`${lines.join('\r\n')}\r\n\r\n`)
         if (head?.length) upstream.write(head)
