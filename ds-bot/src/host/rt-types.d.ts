@@ -501,6 +501,8 @@ export interface HostRuntime {
   /** @owner src/host/parts.js */
   displayItems: any
   /** @owner src/host/docker-self-upgrade.js */
+  dockerNoAuth: any
+  /** @owner src/host/docker-self-upgrade.js */
   dockerSelfUpgrade: any
   /** @owner src/host/docker-self-upgrade.js */
   dockerUpdateCheck: any
@@ -1702,6 +1704,8 @@ export interface HostRuntime {
   setCacheAffinity: any
   /** @owner src/host/appearance.js */
   setChatBackground: any
+  /** @owner src/host/docker-self-upgrade.js */
+  setDockerNoAuth: any
   /** @owner src/host/roster.js */
   setFlags: any
   /** @owner src/host/roster.js */
@@ -1730,6 +1734,8 @@ export interface HostRuntime {
   settleUnadmittedDelivery: any
   /** @owner src/host/groups.js */
   settleUnadmittedRoomCall: any
+  /** @owner src/host/docker-self-upgrade.js */
+  setWebAccess: any
   /** @owner src/host/handoffs.js */
   setWorkTargetSession: any
   /** @owner src/host/steer.js */
@@ -1964,6 +1970,8 @@ export interface HostRuntime {
   wasFallbackYielded: any
   /** @owner src/host/delivery.js */
   wasReplyDelivered: any
+  /** @owner src/host/docker-self-upgrade.js */
+  webAccess: any
   /** @owner src/host/local-agents/index.js */
   withLocalAgentWorkspaceModels: any
   /** @owner src/host/turns.js */

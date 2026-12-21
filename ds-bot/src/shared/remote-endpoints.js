@@ -102,6 +102,10 @@ export const COMPUTER_ONLY_ENDPOINTS = new Set([
   // a paired phone or browser must never trigger or probe it.
   'docker-update-check',
   'docker-self-upgrade',
+  'docker-no-auth',
+  'docker-no-auth-set',
+  'web-access',
+  'web-access-set',
   // Quota probing runs the CLI on this computer against its local credentials.
   'local-agent-quota',
   'local-agent-quotas',
