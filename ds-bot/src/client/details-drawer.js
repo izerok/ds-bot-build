@@ -21,10 +21,11 @@ import { TaskBoard } from './task-board.js'
 import { GroupDelegations } from './group-delegations.js'
 import { BotConnectors } from './connectors.js'
 import { ComputerView } from './computer.js'
+import { ActivityPanel } from './activity-panel.js'
 import { useEscape } from './overlay-hooks.js'
 import { t } from './i18n.js'
 
-const TAB_LABELS = { details: 'Details', tasks: 'Tasks', browser: 'Browser', computer: 'Computer' }
+const TAB_LABELS = { details: 'Details', tasks: 'Tasks', browser: 'Browser', computer: 'Computer', activity: 'Bot activity' }
 
 const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' } }
 const shortUrl = url => String(url ?? '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '')
@@ -255,6 +256,7 @@ export function DetailsDrawer({ sessionId, startRenaming, startTab, hasStrip, ex
   const bot = owner
   const tabs = [
     'details',
+    ...(bot ? ['activity'] : []),
     ...(bot ? ['browser'] : []),
     ...(bot && roster.computer?.enabled === true ? ['computer'] : []),
   ]
@@ -368,6 +370,7 @@ export function DetailsDrawer({ sessionId, startRenaming, startTab, hasStrip, ex
       errorLine,
       room && activeTab === 'details' ? h(GroupOverview, { room, roster, actions, usage, useWork, useComputer, openSettings: () => setView('settings') }) : null,
       bot && activeTab === 'computer' ? h(ComputerView, { bot, actions, hooks: { useComputer } }) : null,
+      bot && activeTab === 'activity' ? h(ActivityPanel, { bot, roster, useWork }) : null,
       bot && activeTab === 'details' ? [
         h(RunStats, { key: 'stats', bot, part, running, actions }),
         h('div', { key: 'model', className: 'bt-drawer-model' },

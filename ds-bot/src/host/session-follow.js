@@ -630,6 +630,56 @@ export function install(rt) {
     }
   }
 
+  // Fork addition: the same bounded, redacted activity projection as the group
+  // dialog, for a Bot's own direct chat — the read-only activity panel's data.
+  // Tool names, step and status only; never raw arguments, results or reasoning.
+  async function botActivity({ botId }, signal) {
+    if (!SESSION_ID.test(botId ?? '')) throw invalid('A Bot is needed')
+    await rt.load()
+    const bot = rt.botOf(botId)
+    if (bot === undefined) throw missing('Bot not found')
+    const sessionId = bot.sessionId ?? bot.id
+    if (rt.groupOwners.has(sessionId)) throw missing('Bot activity not found')
+    const address = { kind: 'session', sessionId }
+    await rt.loadSecrets()
+    const deadline = AbortSignal.timeout(10_000)
+    const readSignal = signal ? AbortSignal.any([signal, deadline]) : deadline
+    const read = params => controller().events({ address, maxMessages: 30, ...params }, readSignal)
+      .catch(error => {
+        const code = windowError(error).code
+        if (code === 'bot/not-found') throw missing('The Bot activity is no longer available')
+        throw Object.assign(new Error('Could not read Bot activity'), { code })
+      })
+    const page = await read({})
+    const records = (page.records ?? []).map(record => record.event).filter(Boolean)
+    const live = rt.live.get(sessionId)
+    const lastStart = records.findLast(event => event.type === 'turn/start')
+    const turn = live?.turn ?? rt.latestTurnOf?.(sessionId) ?? lastStart?.data?.turn
+    if (!Number.isSafeInteger(turn)) return { status: 'idle', rows: [] }
+    let older = page
+    for (let i = 0; i < 2 && older.hasMore && !records.some(event => event.type === 'turn/start' && event.data?.turn === turn); i += 1) {
+      const beforeSeq = records[0]?.seq
+      if (!Number.isSafeInteger(beforeSeq)) break
+      older = await read({ beforeSeq })
+      const earlier = (older.records ?? []).map(record => record.event).filter(event => event?.seq < beforeSeq)
+      if (!earlier.length) break
+      records.unshift(...earlier)
+    }
+    const redact = value => rt.redactGroupVault?.(sessionId, value) ?? value
+    const relevant = records.filter(event => event.data?.turn === turn)
+    const trace = activityTrace(relevant.map(event => projectEvent(address, event)), turn, redact)
+    const status = live?.turn === turn
+      ? (rt.state.questions[sessionId] || rt.state.views[sessionId] ? 'input' : 'running')
+      : trace.reason === 'completed' ? 'done'
+        : trace.reason === 'aborted' ? 'stopped'
+          : trace.reason ? 'failed' : 'ended'
+    return {
+      ...trace, status,
+      startedAt: trace.startedAt ?? (live?.turn === turn ? live.since : undefined),
+      truncated: trace.truncated || relevant.length === 0 || (trace.startedAt === undefined && older.hasMore === true),
+    }
+  }
+
   rt.sessionEndpoint = async (name, body, signal) => {
     if (name === 'group-activity-stop' || name === 'group-activity-answer') {
       await rt.load()
@@ -642,6 +692,7 @@ export function install(rt) {
     }
     if (name !== 'page') throw missing(`Unknown endpoint session-${name}`)
     if (body.groupActivity !== undefined) return groupActivity(body.groupActivity ?? {}, signal)
+    if (body.botActivity !== undefined) return botActivity(body.botActivity ?? {}, signal)
     await rt.load()
     const request = {
       address: addressOf(body),
