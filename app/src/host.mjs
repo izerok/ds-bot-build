@@ -17,6 +17,7 @@ import { reconcileGoal } from './goal-patch.mjs'
 import { reconcileOfficeRuntime } from './office-patch.mjs'
 import { reconcileSearchSelector } from './search-patch.mjs'
 import { unreadableSessions } from './session-check.mjs'
+import { readWebAccess, startWebAccessProxy } from './web-access.mjs'
 
 const MAX_FATAL_DIAGNOSTIC_CHARS = 64 * 1024
 
@@ -96,6 +97,13 @@ async function bootHost(sendMessage = send) {
     // process attaches the engine log tail — the real cause — to this message.
     const missing = ['sessionController', 'workspaceRegistry'].filter(name => ctx.get(name) === undefined)
     if (missing.length > 0) throw new Error(`The profile in ${profile.dir} did not start ${missing.join(', ')}; the engine log has the cause`)
+    // Fork Web/LAN access switches: fixed-port proxy beside the window's
+    // loopback origin, started from the persisted setting at boot.
+    startWebAccessProxy({
+      settings: readWebAccess(),
+      targetPort: webServer.port,
+      log: message => process.stderr.write(`ds-bot: ${message}\n`),
+    })
     const url = connection.authenticatedUrl(`http://127.0.0.1:${String(webServer.port)}`)
     // The window is the owner's page; DSH 0.2.2 builds the injections for the Peer they serve.
     await sendMessage({ type: 'ready', url, injections: webServer.collectIndexInjections(connection.browserPeer) })

@@ -6,7 +6,7 @@
 // The target image is a fixed constant. The upgrade endpoint never accepts an
 // image name from the request: this image runs without a login gate, so anyone
 // who can reach the port can trigger an upgrade, but only to this one image.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -21,6 +21,62 @@ export const HELPER_LABEL = 'ds-bot.self-upgrade-helper'
 export const CHECK_TTL_MS = 10 * 60_000
 const HELPER_SCRIPT = '/opt/ds-bot/self-upgrade-helper.mjs'
 const RESULT_FILE = 'docker-self-upgrade.json'
+export const NO_AUTH_FILE = 'no-auth.json'
+
+// Fork no-auth gate: the Docker image patches DSH's isAuthenticated() to
+// consult this file on every request, so the Settings switch takes effect
+// immediately and survives container restarts in the data volume. Default
+// on (the fork's historical behavior); turning it off restores DSH's
+// original launch-token/cookie login.
+export function noAuthEnabled(home) {
+  if (typeof home !== 'string') return true
+  try {
+    return JSON.parse(readFileSync(join(home, NO_AUTH_FILE), 'utf8')).enabled !== false
+  } catch {
+    return true
+  }
+}
+
+export const WEB_ACCESS_FILE = 'web-access.json'
+export const WEB_ACCESS_PORT = 3080
+
+// Fork desktop Web/LAN access: the desktop host serves its window on a
+// loopback random port. These switches (default off, upstream behavior)
+// additionally expose the Web UI on a fixed port — loopback only for Web
+// access, the machine's LAN address for LAN access — via a proxy the
+// desktop host starts at boot, so changes apply after restarting the
+// desktop app. LAN exposure needs the same explicit confirmation the API
+// page's bind change uses. In Docker the published port already is the
+// boundary, so the switches are desktop-only (applicable: false there).
+export function webAccessSettings(home) {
+  try {
+    const value = JSON.parse(readFileSync(join(home, WEB_ACCESS_FILE), 'utf8'))
+    return { web: value.web === true, lan: value.lan === true && value.web === true }
+  } catch {
+    return { web: false, lan: false }
+  }
+}
+
+export function setWebAccessSettings(home, { web, lan, confirmLan }) {
+  const next = { web: web === true, lan: lan === true }
+  if (next.lan && !next.web) throw Object.assign(new Error('LAN access needs Web access on first'), { code: 'bot/invalid' })
+  if (next.lan && confirmLan !== true && !webAccessSettings(home).lan) {
+    throw Object.assign(new Error('LAN exposure needs explicit confirmation'), { code: 'bot/invalid' })
+  }
+  mkdirSync(home, { recursive: true })
+  const file = join(home, WEB_ACCESS_FILE)
+  writeFileSync(`${file}.tmp`, `${JSON.stringify(next)}\n`)
+  renameSync(`${file}.tmp`, file)
+  return next
+}
+
+export function setNoAuthEnabled(home, enabled) {
+  mkdirSync(home, { recursive: true })
+  const file = join(home, NO_AUTH_FILE)
+  writeFileSync(`${file}.tmp`, `${JSON.stringify({ enabled: enabled === true })}\n`)
+  renameSync(`${file}.tmp`, file)
+  return enabled === true
+}
 
 /**
  * Version carried by a fork release tag (`v0.4.13-alpha.1-fork.2` -> `0.4.13-alpha.1`),
@@ -201,7 +257,15 @@ export function install(rt) {
     }
   }
 
-  Object.assign(rt, { dockerUpdateCheck: check, dockerSelfUpgrade: startUpgrade })
+  const inDocker = existsSync('/.dockerenv') || process.env.DSH_HOME === '/data'
+  Object.assign(rt, {
+    dockerUpdateCheck: check,
+    dockerSelfUpgrade: startUpgrade,
+    dockerNoAuth: () => ({ applicable: inDocker, enabled: noAuthEnabled(rt.home) }),
+    setDockerNoAuth: enabled => ({ applicable: inDocker, enabled: setNoAuthEnabled(rt.home, enabled) }),
+    webAccess: () => ({ applicable: !inDocker, port: WEB_ACCESS_PORT, ...webAccessSettings(rt.home) }),
+    setWebAccess: body => ({ applicable: !inDocker, port: WEB_ACCESS_PORT, ...setWebAccessSettings(rt.home, body ?? {}) }),
+  })
 }
 
 /** Channel routes for the About page. Local only: remote callers are refused. */
@@ -222,6 +286,32 @@ export function dockerSelfUpgradeRoutes(rt) {
       handler: async ({ remote }) => {
         if (remote) throw refused()
         return rt.dockerSelfUpgrade()
+      },
+    },
+    'docker-no-auth': {
+      readOnly: true,
+      handler: async ({ remote }) => {
+        if (remote) throw refused()
+        return rt.dockerNoAuth()
+      },
+    },
+    'docker-no-auth-set': {
+      handler: async ({ body, remote }) => {
+        if (remote) throw refused()
+        return rt.setDockerNoAuth(body?.enabled === true)
+      },
+    },
+    'web-access': {
+      readOnly: true,
+      handler: async ({ remote }) => {
+        if (remote) throw refused()
+        return rt.webAccess()
+      },
+    },
+    'web-access-set': {
+      handler: async ({ body, remote }) => {
+        if (remote) throw refused()
+        return rt.setWebAccess(body)
       },
     },
   }

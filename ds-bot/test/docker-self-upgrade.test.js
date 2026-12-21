@@ -97,3 +97,32 @@ test('waitHealthy resolves on the first HTTP answer and fails fast on exit', asy
     /container exited \(exit code 1\)/,
   )
 })
+
+test('no-auth switch defaults on, persists off, and survives re-read', async (t) => {
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { noAuthEnabled, setNoAuthEnabled } = await import('../src/host/docker-self-upgrade.js')
+  const home = mkdtempSync(join(tmpdir(), 'ds-bot-no-auth-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  assert.equal(noAuthEnabled(home), true)
+  assert.equal(setNoAuthEnabled(home, false), false)
+  assert.equal(noAuthEnabled(home), false)
+  assert.equal(setNoAuthEnabled(home, true), true)
+  assert.equal(noAuthEnabled(home), true)
+})
+
+test('web access settings default off and LAN needs Web plus confirmation', async (t) => {
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { setWebAccessSettings, webAccessSettings } = await import('../src/host/docker-self-upgrade.js')
+  const home = mkdtempSync(join(tmpdir(), 'ds-bot-web-access-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  assert.deepEqual(webAccessSettings(home), { web: false, lan: false })
+  assert.throws(() => setWebAccessSettings(home, { web: false, lan: true, confirmLan: true }), /needs Web access/)
+  assert.throws(() => setWebAccessSettings(home, { web: true, lan: true }), /explicit confirmation/)
+  assert.deepEqual(setWebAccessSettings(home, { web: true, lan: true, confirmLan: true }), { web: true, lan: true })
+  assert.deepEqual(webAccessSettings(home), { web: true, lan: true })
+  assert.deepEqual(setWebAccessSettings(home, { web: true, lan: false }), { web: true, lan: false })
+})

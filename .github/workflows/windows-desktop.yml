@@ -1,0 +1,96 @@
+# Windows · desktop installer (fork)
+#
+# Purpose: build the Windows desktop app (NSIS installer, x64) for the fork
+# release, reusing the upstream Package & Native Windows job's steps
+# (.github/workflows/package.yml app-package) without its install/update/
+# uninstall verification rounds. The installer is UNSIGNED (no code-signing
+# certificate in this repo), so Windows SmartScreen warns on first run.
+# Trigger is workflow_dispatch only; artifact retention is 14 days.
+
+name: Windows · desktop installer
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: windows-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Desktop app package (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Name the download cache
+        id: downloads-key
+        run: |
+          prefix="electron-downloads-${{ runner.os }}-${{ runner.arch }}-$(node -p "const d = require('./package.json').devDependencies; 'electron-' + d.electron + '-builder-' + d['electron-builder']")-"
+          echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+          echo "key=${prefix}${{ hashFiles('app/electron-builder.yml') }}" >> "$GITHUB_OUTPUT"
+      - name: Restore Electron and the build tools
+        id: downloads
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: ${{ steps.downloads-key.outputs.key }}
+          restore-keys: ${{ steps.downloads-key.outputs.prefix }}
+      - run: npm ci --no-fund --no-audit
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Build desktop UI bundle (Windows)
+        run: npm run build
+      - run: node scripts/seed-electron-checksums.mjs
+      - name: Restore the locked runtime archives
+        id: runtime-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: app/build/runtime-cache
+          key: runtime-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/scripts/primary-runtime.lock.json') }}
+      - run: npm run dist
+        env:
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: '1'
+      - name: Save the locked runtime archives
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/build/runtime-cache
+          key: ${{ steps.runtime-cache.outputs.cache-primary-key }}
+      - name: Save Electron and the build tools
+        if: steps.downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: ${{ steps.downloads.outputs.cache-primary-key }}
+      - name: Report installer size and SHA-256
+        run: |
+          set -euo pipefail
+          ls -lh dist-pack/
+          for f in dist-pack/DS-Bot-*-win-x64.exe; do
+            echo "$f $(stat -c%s "$f") bytes"
+            sha256sum "$f"
+          done
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsbot-windows-desktop-${{ github.run_number }}
+          path: app/dist-pack/DS-Bot-*-win-x64.exe
+          retention-days: 14
+          if-no-files-found: error

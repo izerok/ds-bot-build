@@ -684,6 +684,10 @@ export function teamActions({ call, after, partFor, roster, ui, live, cards, hel
     repoStars: () => call('repo-stars'),
     dockerUpdateCheck: fresh => call('docker-update-check', { fresh: fresh === true }),
     dockerSelfUpgrade: () => call('docker-self-upgrade'),
+    dockerNoAuth: () => call('docker-no-auth'),
+    setDockerNoAuth: enabled => call('docker-no-auth-set', { enabled: enabled === true }),
+    webAccess: () => call('web-access'),
+    setWebAccess: settings => call('web-access-set', settings),
     // A failed action away from any form (a menu, the palette) shows as a toast.
     reportError: (error, where = 'action') => {
       noteClientError(where, error)

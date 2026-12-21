@@ -94,6 +94,81 @@ export function DockerUpgradeRow({ actions, run, Row }) {
       : null)
 }
 
+// Fork no-auth switch (Docker image): default on — anyone who can reach
+// the port is the owner. Turning it off restores DSH's token login; the
+// change applies immediately (the gate reads the persisted setting per
+// request) and survives restarts. Hidden outside the Docker image.
+export function NoAuthRow({ actions, run, Row, Switch }) {
+  const [state, setState] = useState(null)
+  useEffect(() => {
+    if (typeof actions.dockerNoAuth !== 'function') return
+    let live = true
+    actions.dockerNoAuth().then(value => { if (live && value) setState(value) }).catch(() => {})
+    return () => { live = false }
+  }, [])
+  if (state?.applicable !== true || !Switch) return null
+  return h(Row, {
+    label: t('No-login access'),
+    hint: t('On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.'),
+  }, h(Switch, {
+    label: t('No-login access'),
+    on: state.enabled === true,
+    onChange: on => run(actions.setDockerNoAuth(on)).then(done => {
+      if (done) setState(previous => ({ ...previous, enabled: on }))
+    }),
+  }))
+}
+
+// The LAN + no-login combination is the dangerous one: on the LAN anyone
+// reaching the port would be the owner. Desktop keeps token login, Docker
+// keeps its published-port boundary; the warning shows whenever LAN
+// exposure is on so the combination is never silent.
+export const webAccessWarning = state => state?.lan === true
+
+export function WebAccessRows({ actions, run, Row, Switch }) {
+  const [state, setState] = useState(null)
+  const [confirmLan, setConfirmLan] = useState(false)
+  useEffect(() => {
+    if (typeof actions.webAccess !== 'function') return
+    let live = true
+    actions.webAccess().then(value => { if (live && value) setState(value) }).catch(() => {})
+    return () => { live = false }
+  }, [])
+  if (state?.applicable !== true || !Switch) return null
+  const apply = next => run(actions.setWebAccess(next)).then(done => {
+    if (done) setState(previous => ({ ...previous, ...next }))
+  })
+  return [
+    h(Row, {
+      key: 'web-access',
+      label: t('Web access'),
+      hint: t('Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.', { port: state.port }),
+    }, h(Switch, {
+      label: t('Web access'),
+      on: state.web === true,
+      onChange: on => apply({ web: on, lan: on ? state.lan === true : false, confirmLan }),
+    })),
+    h(Row, {
+      key: 'lan-access',
+      label: t('LAN access'),
+      hint: webAccessWarning(state)
+        ? t('Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.')
+        : t('Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.'),
+    },
+      state.lan !== true
+        ? h('label', { className: 'bt-set-hint' },
+            h('input', { type: 'checkbox', checked: confirmLan, onChange: e => setConfirmLan(e.target.checked) }),
+            t('I understand this exposes DS Bot to my LAN'))
+        : null,
+      h(Switch, {
+        label: t('LAN access'),
+        on: state.lan === true,
+        disabled: state.web !== true || (state.lan !== true && !confirmLan),
+        onChange: on => apply({ web: true, lan: on, confirmLan }),
+      })),
+  ]
+}
+
 export const DOCKER_UPGRADE_CSS = `
 .bt-docker-upgrade-confirm{display:flex;flex-direction:column;gap:10px;padding:18px;max-width:440px}
 .bt-docker-upgrade-confirm h2{margin:0;font-size:15px;line-height:20px;font-weight:600}

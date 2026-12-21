@@ -2006,6 +2006,14 @@ var init_zh = __esm({
       "Updates come with the DS Bot app.": "随 DS Bot 应用一起更新。",
       Links: "链接",
       "Docker image": "Docker 镜像",
+      "No-login access": "免登录访问",
+      "Web access": "Web 访问",
+      "LAN access": "局域网访问",
+      "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "在本机 {port} 端口提供 Web 界面，浏览器可打开。重启桌面端后生效。",
+      "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "同时在局域网地址提供 Web 界面。仍需 token 登录。重启桌面端后生效。",
+      "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "警告：局域网内任何人都能打开登录页。若免登录访问同时开启，局域网内任何人都是 owner。绝不要把这个端口暴露到公网。",
+      "I understand this exposes DS Bot to my LAN": "我明白这会把 DS Bot 暴露到局域网",
+      "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "开：能连上这个端口的人就是 owner，无需 token。只放在可信网络，绝不要暴露到公网。关：恢复原有 token 登录。立即生效。",
       "Bot activity": "活动",
       "Also at work in groups": "也在群里工作",
       "A card is waiting for you in the chat": "聊天里有一张卡片等你处理",
@@ -6232,6 +6240,14 @@ var init_ja = __esm({
       "Privacy policy": "プライバシーポリシー",
       "Data sharing is disabled by {env}.": "データ送信は {env} により無効化されています。",
       "Docker image": "Docker イメージ",
+      "No-login access": "ログインなしアクセス",
+      "Web access": "Web アクセス",
+      "LAN access": "LAN アクセス",
+      "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "このコンピュータのポート {port} で Web UI を提供し、ブラウザで開けるようにします。デスクトップアプリ再起動後に反映。",
+      "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "LAN アドレスでも Web UI を提供します。トークンログインは引き続き必要です。再起動後に反映。",
+      "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "警告：LAN 内の誰でもログインページを開けます。ログインなしアクセスもオンなら、LAN 内の誰でも所有者になります。このポートを公開インターネットに出さないでください。",
+      "I understand this exposes DS Bot to my LAN": "DS Bot が LAN に公開されることを理解しています",
+      "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "オン：このポートに届く人は誰でも所有者になります（トークン不要）。信頼できるネットワーク内だけで使い、公開インターネットには決して出さないでください。オフ：元のトークンログインが適用されます。即時反映。",
       "Bot activity": "アクティビティ",
       "Also at work in groups": "グループでも作業中",
       "A card is waiting for you in the chat": "チャットでカードが対応待ちです",
@@ -10935,6 +10951,14 @@ var init_ko = __esm({
       "Updates come with the DS Bot app.": "DS Bot 앱과 함께 업데이트됩니다.",
       Links: "링크",
       "Docker image": "Docker 이미지",
+      "No-login access": "로그인 없는 접근",
+      "Web access": "웹 접근",
+      "LAN access": "LAN 접근",
+      "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "이 컴퓨터의 {port} 포트에서 웹 UI를 제공해 브라우저로 열 수 있게 합니다. 데스크톱 앱 재시작 후 적용.",
+      "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "LAN 주소에서도 웹 UI를 제공합니다. 토큰 로그인은 그대로 적용됩니다. 재시작 후 적용.",
+      "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "경고: LAN 안의 누구나 로그인 페이지를 열 수 있습니다. 로그인 없는 접근도 켜져 있으면 LAN 안의 누구나 소유자입니다. 이 포트를 공개 인터넷에 절대 노출하지 마세요.",
+      "I understand this exposes DS Bot to my LAN": "DS Bot이 LAN에 노출됨을 이해합니다",
+      "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "켜짐: 이 포트에 닿을 수 있는 사람은 누구나 소유자입니다(토큰 불필요). 신뢰할 수 있는 네트워크에서만 사용하고 공개 인터넷에 절대 노출하지 마세요. 꺼짐: 원래 토큰 로그인이 적용됩니다. 즉시 적용.",
       "Bot activity": "활동",
       "Also at work in groups": "그룹에서도 작업 중",
       "A card is waiting for you in the chat": "채팅에서 카드가 처리를 기다리고 있습니다",
@@ -15678,6 +15702,14 @@ var init_es = __esm({
       "Updates come with the DS Bot app.": "Las actualizaciones llegan con la aplicación DS Bot.",
       Links: "Enlaces",
       "Docker image": "Imagen Docker",
+      "No-login access": "Acceso sin inicio de sesión",
+      "Web access": "Acceso web",
+      "LAN access": "Acceso LAN",
+      "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "Servir la interfaz web en este equipo en el puerto {port} para abrirla en un navegador. Se aplica al reiniciar la app de escritorio.",
+      "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "Servir también la interfaz web en tu dirección LAN. El inicio con token sigue aplicando. Se aplica al reiniciar la app.",
+      "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "Aviso: cualquiera en tu LAN puede abrir la página de inicio. Si el acceso sin inicio también está activado, cualquiera en la LAN es el propietario. Nunca expongas este puerto a internet público.",
+      "I understand this exposes DS Bot to my LAN": "Entiendo que esto expone DS Bot a mi LAN",
+      "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "Activado: quien pueda llegar a este puerto es el propietario, sin token. Mantenlo en una red de confianza y nunca lo expongas a internet público. Desactivado: se aplica el inicio de sesión con token original. Efecto inmediato.",
       "Bot activity": "Actividad",
       "Also at work in groups": "También trabajando en grupos",
       "A card is waiting for you in the chat": "Una tarjeta en el chat te está esperando",
@@ -20416,6 +20448,14 @@ var init_fr = __esm({
       "Privacy policy": "Politique de confidentialité",
       "Data sharing is disabled by {env}.": "L’envoi de données est désactivé par {env}.",
       "Docker image": "Image Docker",
+      "No-login access": "Accès sans connexion",
+      "Web access": "Accès Web",
+      "LAN access": "Accès LAN",
+      "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "Servir l’interface Web sur cet ordinateur au port {port} pour l’ouvrir dans un navigateur. Effet après redémarrage de l’app de bureau.",
+      "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "Servir aussi l’interface Web sur l’adresse LAN. La connexion par jeton reste requise. Effet après redémarrage.",
+      "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "Attention : quiconque sur le LAN peut ouvrir la page de connexion. Si l’accès sans connexion est aussi activé, quiconque sur le LAN est le propriétaire. N’exposez jamais ce port à Internet public.",
+      "I understand this exposes DS Bot to my LAN": "Je comprends que cela expose DS Bot à mon LAN",
+      "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "Activé : quiconque peut atteindre ce port est le propriétaire, sans jeton. Gardez DS Bot sur un réseau de confiance, ne l’exposez jamais à Internet public. Désactivé : la connexion par jeton d’origine s’applique. Effet immédiat.",
       "Bot activity": "Activité",
       "Also at work in groups": "Aussi au travail dans des groupes",
       "A card is waiting for you in the chat": "Une carte dans la discussion vous attend",
@@ -25119,6 +25159,14 @@ var init_de = __esm({
       "Updates come with the DS Bot app.": "Updates erfolgen über die DS Bot-App.",
       Links: "Links",
       "Docker image": "Docker-Image",
+      "No-login access": "Zugang ohne Anmeldung",
+      "Web access": "Web-Zugang",
+      "LAN access": "LAN-Zugang",
+      "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "Web-Oberfläche auf diesem Computer an Port {port} bereitstellen, damit ein Browser sie öffnen kann. Wirkt nach Neustart der Desktop-App.",
+      "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "Web-Oberfläche auch an der LAN-Adresse bereitstellen. Token-Anmeldung gilt weiter. Wirkt nach Neustart der Desktop-App.",
+      "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "Warnung: Jeder im LAN kann die Anmeldeseite öffnen. Ist auch der Zugang ohne Anmeldung an, ist jeder im LAN der Besitzer. Diesen Port nie ins öffentliche Internet stellen.",
+      "I understand this exposes DS Bot to my LAN": "Mir ist klar, dass dies DS Bot im LAN freigibt",
+      "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "Ein: Wer diesen Port erreicht, ist der Besitzer, kein Token nötig. Nur im vertrauenswürdigen Netz betreiben, nie ins öffentliche Internet stellen. Aus: Die ursprüngliche Token-Anmeldung gilt. Wirkt sofort.",
       "Bot activity": "Aktivität",
       "Also at work in groups": "Auch in Gruppen aktiv",
       "A card is waiting for you in the chat": "Eine Karte im Chat wartet auf dich",
@@ -41282,6 +41330,10 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     repoStars: () => call2("repo-stars"),
     dockerUpdateCheck: (fresh) => call2("docker-update-check", { fresh: fresh === true }),
     dockerSelfUpgrade: () => call2("docker-self-upgrade"),
+    dockerNoAuth: () => call2("docker-no-auth"),
+    setDockerNoAuth: (enabled) => call2("docker-no-auth-set", { enabled: enabled === true }),
+    webAccess: () => call2("web-access"),
+    setWebAccess: (settings) => call2("web-access-set", settings),
     // A failed action away from any form (a menu, the palette) shows as a toast.
     reportError: (error, where = "action") => {
       noteClientError(where, error);
@@ -88434,6 +88486,82 @@ function DockerUpgradeRow({ actions, run: run2, Row: Row4 }) {
     ) : null
   );
 }
+function NoAuthRow({ actions, run: run2, Row: Row4, Switch: Switch2 }) {
+  const [state, setState] = (0, import_react76.useState)(null);
+  (0, import_react76.useEffect)(() => {
+    if (typeof actions.dockerNoAuth !== "function") return;
+    let live2 = true;
+    actions.dockerNoAuth().then((value) => {
+      if (live2 && value) setState(value);
+    }).catch(() => {
+    });
+    return () => {
+      live2 = false;
+    };
+  }, []);
+  if (state?.applicable !== true || !Switch2) return null;
+  return (0, import_react76.createElement)(Row4, {
+    label: t("No-login access"),
+    hint: t("On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.")
+  }, (0, import_react76.createElement)(Switch2, {
+    label: t("No-login access"),
+    on: state.enabled === true,
+    onChange: (on2) => run2(actions.setDockerNoAuth(on2)).then((done) => {
+      if (done) setState((previous) => ({ ...previous, enabled: on2 }));
+    })
+  }));
+}
+var webAccessWarning = (state) => state?.lan === true;
+function WebAccessRows({ actions, run: run2, Row: Row4, Switch: Switch2 }) {
+  const [state, setState] = (0, import_react76.useState)(null);
+  const [confirmLan, setConfirmLan] = (0, import_react76.useState)(false);
+  (0, import_react76.useEffect)(() => {
+    if (typeof actions.webAccess !== "function") return;
+    let live2 = true;
+    actions.webAccess().then((value) => {
+      if (live2 && value) setState(value);
+    }).catch(() => {
+    });
+    return () => {
+      live2 = false;
+    };
+  }, []);
+  if (state?.applicable !== true || !Switch2) return null;
+  const apply2 = (next) => run2(actions.setWebAccess(next)).then((done) => {
+    if (done) setState((previous) => ({ ...previous, ...next }));
+  });
+  return [
+    (0, import_react76.createElement)(Row4, {
+      key: "web-access",
+      label: t("Web access"),
+      hint: t("Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.", { port: state.port })
+    }, (0, import_react76.createElement)(Switch2, {
+      label: t("Web access"),
+      on: state.web === true,
+      onChange: (on2) => apply2({ web: on2, lan: on2 ? state.lan === true : false, confirmLan })
+    })),
+    (0, import_react76.createElement)(
+      Row4,
+      {
+        key: "lan-access",
+        label: t("LAN access"),
+        hint: webAccessWarning(state) ? t("Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.") : t("Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.")
+      },
+      state.lan !== true ? (0, import_react76.createElement)(
+        "label",
+        { className: "bt-set-hint" },
+        (0, import_react76.createElement)("input", { type: "checkbox", checked: confirmLan, onChange: (e) => setConfirmLan(e.target.checked) }),
+        t("I understand this exposes DS Bot to my LAN")
+      ) : null,
+      (0, import_react76.createElement)(Switch2, {
+        label: t("LAN access"),
+        on: state.lan === true,
+        disabled: state.web !== true || state.lan !== true && !confirmLan,
+        onChange: (on2) => apply2({ web: true, lan: on2, confirmLan })
+      })
+    )
+  ];
+}
 var DOCKER_UPGRADE_CSS = `
 .bt-docker-upgrade-confirm{display:flex;flex-direction:column;gap:10px;padding:18px;max-width:440px}
 .bt-docker-upgrade-confirm h2{margin:0;font-size:15px;line-height:20px;font-weight:600}
@@ -88607,7 +88735,9 @@ function AboutPage({ useUpdate, actions, run: run2, Section: Section3, Row: Row4
         })
       ) : null,
       dsh?.current ? (0, import_react77.createElement)(Row4, { label: "DeepSeek Harness", hint: dshHint(dsh, dshShown) }, dshControl) : null,
-      (0, import_react77.createElement)(DockerUpgradeRow, { actions, run: run2, Row: Row4 })
+      (0, import_react77.createElement)(DockerUpgradeRow, { actions, run: run2, Row: Row4 }),
+      (0, import_react77.createElement)(NoAuthRow, { actions, run: run2, Row: Row4, Switch: Switch2 }),
+      (0, import_react77.createElement)(WebAccessRows, { actions, run: run2, Row: Row4, Switch: Switch2 })
     ),
     (0, import_react77.createElement)(
       Section3,

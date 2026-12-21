@@ -11,7 +11,7 @@ import { useStableBusyWidth } from './ui/controls.js'
 import { BotMark } from './mark.js'
 import { MAIN_LOOK } from '../shared/characters.js'
 import { showsDshRow } from './dsh-offer.js'
-import { DOCKER_UPGRADE_CSS, DockerUpgradeRow } from './docker-upgrade.js'
+import { DOCKER_UPGRADE_CSS, DockerUpgradeRow, NoAuthRow, WebAccessRows } from './docker-upgrade.js'
 
 // The length of the mark's `done` hop (bt-done in styles.js).
 const CHEER_MS = 1800
@@ -155,7 +155,9 @@ export function AboutPage({ useUpdate, actions, run, Section, Row, Switch = null
             }))
         : null,
       dsh?.current ? h(Row, { label: 'DeepSeek Harness', hint: dshHint(dsh, dshShown) }, dshControl) : null,
-      h(DockerUpgradeRow, { actions, run, Row })),
+      h(DockerUpgradeRow, { actions, run, Row }),
+      h(NoAuthRow, { actions, run, Row, Switch }),
+      h(WebAccessRows, { actions, run, Row, Switch })),
     h(Section, { key: 'links', title: t('Links') },
       onStartTour ? h(Row, { label: t('Settings guide'), settingId: 'settings-guide' }, h('button', { type: 'button', className: 'bt-soft bt-soft-sm bt-with-icon', onClick: onStartTour }, h(CompassIcon), t('Start'))) : null,
       repo ? h(Row, { label: t('Source code'), hint: repo.replace(/^https:\/\//, '') }, h('a', linkProps(repo), h(GitHubMark), t('Open'))) : null,
