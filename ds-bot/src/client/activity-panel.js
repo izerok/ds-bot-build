@@ -1,12 +1,15 @@
 // Fork addition: a read-only activity panel for one Bot, in the details
 // drawer. It aggregates what the transcript tail, the group capsule and the
-// approval cards each show a piece of — what the Bot is doing now (the same
-// human phrase mapping), the current step, recent tools, what waits on the
-// user, and where else it is at work. Data reuses the live work state plus
-// the host's bounded, redacted activity projection (session-page
-// botActivity, the group dialog's sibling): tool names and status only,
-// never raw arguments, results or reasoning. Read-only by design; stopping
-// and approving stay on the existing cards.
+// approval cards each show a piece of — what the Bot is doing now, the
+// current step, recent tools, what waits on the user, and where else it is
+// at work. Data reuses the live work state plus the host's bounded,
+// redacted activity projection (session-page botActivity, the group
+// dialog's sibling): each tool row carries an AI-written title for that
+// step (the Bot's own words, else a host model call — activity-titles.js),
+// never raw arguments, results or reasoning. The hardcoded phrase table is
+// only the fallback while a title is still being written or naming is
+// unavailable. Read-only by design; stopping and approving stay on the
+// existing cards.
 import { createElement as h, useEffect, useState } from 'react'
 import { call } from './api.js'
 import { Elapsed, workPhrase } from './cells.js'
@@ -32,18 +35,22 @@ export function activityPanelModel({ bot, roster = {}, work = {}, snapshot = nul
   const groups = botGroupWork(bot.id, work, roster)
   const status = approvals.length > 0 ? 'approval'
     : snapshot?.status ?? (dmDoing ? 'running' : 'idle')
+  const latestTitle = (snapshot?.rows ?? []).findLast(row => row.kind === 'tool' && typeof row.title === 'string')?.title
   return {
     status,
     live: LIVE.has(status) || dmDoing !== undefined,
-    phrase: dmDoing ? workPhrase(dmDoing) : null,
+    phrase: dmDoing ? (latestTitle ?? workPhrase(dmDoing)) : null,
     since: dmDoing?.since ?? snapshot?.startedAt,
     step: Number.isInteger(snapshot?.step) ? snapshot.step : null,
     rows: (snapshot?.rows ?? []).map(row => ({
       seq: row.seq,
       kind: row.kind,
-      label: row.kind === 'tool' ? workPhrase({ tool: row.name }) : null,
+      label: row.kind === 'tool' ? (row.title ?? workPhrase({ tool: row.name })) : null,
+      titled: row.kind === 'tool' && typeof row.title === 'string',
       name: row.kind === 'tool' ? row.name : null,
       status: row.status ?? null,
+      durationMs: Number.isFinite(row.startedAt) && Number.isFinite(row.endedAt)
+        ? Math.max(0, row.endedAt - row.startedAt) : null,
       step: Number.isInteger(row.step) ? row.step : null,
       text: row.kind === 'output' ? row.text : null,
     })),
@@ -124,11 +131,13 @@ export function ActivityPanel({ bot, roster, useWork }) {
       model.truncated ? h('p', { className: 'bt-note' }, t('Showing recent activity only.')) : null,
       model.recentError ? h('p', { className: 'bt-activity-panel-error' }, t('Recent error')) : null,
       model.rows.length ? h('ol', { className: 'bt-activity-panel-log' }, model.rows.map(row => h('li', { key: row.seq },
-        h('div', { className: 'bt-activity-panel-row' },
-          h('strong', null, row.kind === 'tool' ? row.label : t('Bot output')),
-          row.kind === 'tool' && row.name ? h('span', { className: 'bt-activity-panel-tool' }, row.name) : null,
+        h('div', { className: 'bt-activity-panel-title' },
+          row.kind === 'tool' ? row.label : t('Bot output')),
+        row.kind === 'tool' ? h('div', { className: 'bt-activity-panel-meta' },
+          row.name ? h('span', { className: 'bt-activity-panel-tool' }, row.name) : null,
           row.status ? h('span', null, t(TOOL_STATUS[row.status] ?? row.status)) : null,
-          row.step !== null ? h('span', null, t('Step {step}', { step: row.step })) : null),
+          row.step !== null ? h('span', null, t('Step {step}', { step: row.step })) : null,
+          row.durationMs !== null ? h('span', null, elapsedLabel(row.durationMs)) : null) : null,
         row.text ? h('p', null, row.text) : null)))
         : h('p', { className: 'bt-note' }, snapshot ? t('No execution steps recorded yet.') : t('Loading…'))),
     model.groups.length ? h(Section, { title: t('Also at work in groups') },
@@ -149,7 +158,7 @@ export const ACTIVITY_PANEL_CSS = `
 .bt-activity-panel-log{display:grid;gap:6px;list-style:none;margin:0;padding:0}
 .bt-activity-panel-log li{padding:8px 12px;border:1px solid var(--bt-line-2);border-radius:12px}
 .bt-activity-panel-log li>p{margin:4px 0 0;max-height:144px;overflow:auto;white-space:pre-wrap}
-.bt-activity-panel-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.bt-activity-panel-row>span{color:var(--bt-ink-2)}
+.bt-activity-panel-title{font-weight:600;color:var(--bt-ink)}
+.bt-activity-panel-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;color:var(--bt-ink-2);font-size:12px}
 .bt-activity-panel-tool{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 `

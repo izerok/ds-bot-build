@@ -124,12 +124,33 @@ test('group activity is scoped to the selected member and pins only the requeste
   assert.equal(result.value.finishedAt, 107)
   assert.equal(result.value.recentError, 'A tool call failed.')
   assert.deepEqual(result.value.rows, [
-    { seq: 4, kind: 'tool', name: 'read', step: 1, status: 'failed' },
+    { seq: 4, kind: 'tool', name: 'read', step: 1, status: 'failed', startedAt: 104, endedAt: 105 },
     { seq: 6, kind: 'output', step: 1, text: 'Trying again' },
   ])
   assert.doesNotMatch(JSON.stringify(result), /internal group prompt|hidden reasoning|inline private reasoning|New work|group-member/)
   assert.equal((await activity({ roomId: 'other', handle: initial.value.handle })).error.code, 'bot/not-found')
   assert.equal((await activity()).value.rows.at(-1).text, 'New work')
+})
+
+test('bot activity rows carry AI titles from the Bot own words, never naming inputs', async (t) => {
+  const event = (seq, type, data = {}) => ({ type: 'event', event: { seq, type, time: 100 + seq, data: { turn: 1, ...data } } })
+  const records = [
+    event(1, 'turn/start'),
+    event(2, 'step/start', { step: 1 }),
+    event(3, 'assistant/message', { step: 1, message: { content: [{ type: 'text', text: '先核对镜像里到底有没有 Chromium。' }] } }),
+    event(4, 'tool/call', { callId: 'a', name: 'bash', arguments: '{"command":"grep -r chromium docker/"}', step: 1 }),
+    event(5, 'tool/result', { message: { toolCallId: 'a', content: [{ type: 'text', text: 'none' }] } }),
+    event(6, 'step/start', { step: 2 }),
+    event(7, 'tool/call', { callId: 'b', name: 'read', arguments: '{"path":"cells.js","description":"检查 cells.js 中的工作短语表"}', step: 2 }),
+    event(8, 'tool/result', { message: { toolCallId: 'b', content: [{ type: 'text', text: 'ok' }] } }),
+  ]
+  const { call, stop } = start({ page: async () => ({ records }) })
+  t.after(stop)
+  const { value } = await call('session-page', { botActivity: { botId: 'm1' } })
+  const tools = value.rows.filter(row => row.kind === 'tool')
+  assert.equal(tools[0].title, '先核对镜像里到底有没有 Chromium')
+  assert.equal(tools[1].title, '检查 cells.js 中的工作短语表')
+  assert.doesNotMatch(JSON.stringify(value), /titleKey|summary|grep -r chromium/)
 })
 
 test('group activity masks a vault value split across assistant text blocks', async (t) => {

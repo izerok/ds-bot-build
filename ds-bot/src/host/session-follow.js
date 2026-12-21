@@ -21,6 +21,7 @@ import { CLASSIC_STATS_KEYS, classicStatsValue, requireClassicSession } from './
 import { HANDOFF_ACK, ROUTE, VAULT_SHELL_TOOL } from './constants.js'
 import { serviceOf } from './services.js'
 import { stripReasoning } from './text.js'
+import { argumentSummary, createActivityTitler, titleFromAssistantText } from './activity-titles.js'
 
 export const SESSION_ROUTE = `${ROUTE}/session`
 const KEEPALIVE_MS = 20_000
@@ -47,7 +48,7 @@ function assistantPreview(content, redact) {
   return preview(redact(separated))
 }
 
-function activityTrace(events, turn, redact) {
+function activityTrace(events, turn, redact, sessionId) {
   const rows = []
   const calls = new Map()
   let startedAt
@@ -55,6 +56,9 @@ function activityTrace(events, turn, redact) {
   let reason
   let step
   let recentError
+  // The Bot's own words in the current step, offered as the next tool row's
+  // AI-written title and consumed by that row (activity-titles.js).
+  let stepWords
   for (const { type, data, time, seq } of events) {
     if (data?.turn !== turn) continue
     if (type === 'turn/start') startedAt = time
@@ -62,9 +66,24 @@ function activityTrace(events, turn, redact) {
       finishedAt = time
       reason = data.reason?.kind
       if (data.reason?.error || data.reason?.message) recentError ||= 'The turn ended with an error.'
-    } else if (type === 'step/start') step = data.step
+    } else if (type === 'step/start') { step = data.step; stepWords = undefined }
     else if (type === 'tool/call' || type === 'tool/ptc-dispatch-start') {
-      const row = { seq, kind: 'tool', name: preview(data.name ?? data.toolName), step: data.step ?? step, status: 'running' }
+      const name = preview(data.name ?? data.toolName)
+      const row = { seq, kind: 'tool', name, step: data.step ?? step, status: 'running', ...(time !== undefined ? { startedAt: time } : {}) }
+      const args = data.arguments ?? data.input
+      let described
+      if (args !== undefined) {
+        let parsed = args
+        if (typeof parsed === 'string') { try { parsed = JSON.parse(parsed) } catch { parsed = undefined } }
+        if (typeof parsed?.description === 'string') described = titleFromAssistantText(redact(parsed.description))
+      }
+      const title = described ?? stepWords
+      if (title !== undefined) row.title = title
+      else if (sessionId !== undefined) {
+        row.titleKey = `${sessionId}:${turn}:${data.subCallId ?? data.callId ?? seq}`
+        row.summary = argumentSummary(name, args, redact)
+      }
+      stepWords = undefined
       rows.push(row)
       calls.set(data.subCallId ?? data.callId, row)
     } else if (type === 'tool/result' || type === 'tool/ptc-dispatch') {
@@ -75,9 +94,13 @@ function activityTrace(events, turn, redact) {
       const error = message.error ?? data.error
       row.status = message.isError || data.isError || data.ok === false || error != null ? 'failed' : 'done'
       if (row.status === 'failed') recentError = 'A tool call failed.'
+      if (time !== undefined && row.seq !== seq) row.endedAt = time
     } else if (type === 'assistant/message') {
       const text = assistantPreview(data.message?.content, redact)
-      if (text) rows.push({ seq, kind: 'output', text, step: data.step ?? step })
+      if (text) {
+        rows.push({ seq, kind: 'output', text, step: data.step ?? step })
+        stepWords = titleFromAssistantText(text)
+      }
     }
   }
   if (finishedAt !== undefined) {
@@ -158,6 +181,13 @@ export function windowError(error) {
 
 export function install(rt) {
   const { ctx } = rt
+  const titler = createActivityTitler(rt)
+  // AI titles land on rows; the naming inputs never leave the host.
+  const titled = (trace, redact) => {
+    titler.decorate(trace.rows, redact)
+    for (const row of trace.rows) { delete row.titleKey; delete row.summary }
+    return trace
+  }
   const encoder = new TextEncoder()
   const controller = () => ctx.sessionController
   /** @type {Set<() => void>} */
@@ -602,7 +632,7 @@ export function install(rt) {
     if (relevant.length === 0 && live?.turn !== turn && !backgroundRunning && pinnedTurn === undefined) {
       throw missing('Group work details are no longer available')
     }
-    const trace = activityTrace(relevant.map(event => projectEvent(address, event)), turn, redact)
+    const trace = titled(activityTrace(relevant.map(event => projectEvent(address, event)), turn, redact, sessionId), redact)
     const { trigger, goal, workStatus } = rt.groupActivityContext?.(room, sessionId, turn) ?? {}
     const current = (live?.turn ?? rt.latestTurnOf?.(sessionId) ?? lastStart?.data?.turn) === turn
     const approvalIds = rt.live.get(sessionId)?.turn === turn ? rt.groupTurnApprovalIds?.(sessionId, turn) ?? [] : []
@@ -667,7 +697,7 @@ export function install(rt) {
     }
     const redact = value => rt.redactGroupVault?.(sessionId, value) ?? value
     const relevant = records.filter(event => event.data?.turn === turn)
-    const trace = activityTrace(relevant.map(event => projectEvent(address, event)), turn, redact)
+    const trace = titled(activityTrace(relevant.map(event => projectEvent(address, event)), turn, redact, sessionId), redact)
     const status = live?.turn === turn
       ? (rt.state.questions[sessionId] || rt.state.views[sessionId] ? 'input' : 'running')
       : trace.reason === 'completed' ? 'done'

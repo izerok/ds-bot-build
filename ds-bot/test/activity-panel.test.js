@@ -44,7 +44,7 @@ test('running bot shows the human phrase, step and redacted tool rows', () => {
     snapshot: {
       status: 'running', step: 3, startedAt: 1000, truncated: false,
       rows: [
-        { seq: 1, kind: 'tool', name: 'read_file', status: 'done', step: 2 },
+        { seq: 1, kind: 'tool', name: 'read_file', status: 'done', step: 2, title: '检查 session-follow.js 和 cells.js 中的工作短语', startedAt: 1000, endedAt: 2800 },
         { seq: 2, kind: 'output', text: 'checking the image', step: 3 },
         { seq: 3, kind: 'tool', name: 'bash', status: 'running', step: 3 },
       ],
@@ -52,9 +52,13 @@ test('running bot shows the human phrase, step and redacted tool rows', () => {
   })
   assert.equal(model.status, 'running')
   assert.equal(model.live, true)
-  assert.equal(model.phrase, 'Running shell commands')
+  assert.equal(model.phrase, '检查 session-follow.js 和 cells.js 中的工作短语') // header follows the latest AI title
   assert.equal(model.step, 3)
-  assert.equal(model.rows[0].label, 'Opening a file')
+  assert.equal(model.rows[0].label, '检查 session-follow.js 和 cells.js 中的工作短语')
+  assert.equal(model.rows[0].titled, true)
+  assert.equal(model.rows[0].durationMs, 1800)
+  assert.equal(model.rows[2].label, 'Running shell commands') // phrase fallback only while untitled
+  assert.equal(model.rows[2].titled, false)
   assert.equal(model.rows[0].name, 'read_file')
   assert.equal(model.rows[1].text, 'checking the image')
   assert.equal(model.rows[2].status, 'running')

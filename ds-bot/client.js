@@ -119127,7 +119127,8 @@ function GroupActivityDialog({ selection, room: room2, bot, actions, useWork, us
           (0, import_react133.createElement)(
             "div",
             { className: "bt-group-activity-row" },
-            (0, import_react133.createElement)("strong", null, row.kind === "tool" ? row.name || t("Tool call") : t("Bot output")),
+            (0, import_react133.createElement)("strong", null, row.kind === "tool" ? row.title || row.name || t("Tool call") : t("Bot output")),
+            row.kind === "tool" && row.title && row.name ? (0, import_react133.createElement)("span", null, row.name) : null,
             row.status ? (0, import_react133.createElement)("span", null, t(TOOL_STATUS[row.status] ?? row.status)) : null,
             Number.isInteger(row.step) ? (0, import_react133.createElement)("span", null, t("Step {step}", { step: row.step })) : null
           ),
@@ -122285,18 +122286,21 @@ function activityPanelModel({ bot, roster = {}, work = {}, snapshot = null }) {
   const pending = botPendingOf(roster, bot);
   const groups = botGroupWork(bot.id, work, roster);
   const status = approvals.length > 0 ? "approval" : snapshot?.status ?? (dmDoing ? "running" : "idle");
+  const latestTitle = (snapshot?.rows ?? []).findLast((row) => row.kind === "tool" && typeof row.title === "string")?.title;
   return {
     status,
     live: LIVE2.has(status) || dmDoing !== void 0,
-    phrase: dmDoing ? workPhrase(dmDoing) : null,
+    phrase: dmDoing ? latestTitle ?? workPhrase(dmDoing) : null,
     since: dmDoing?.since ?? snapshot?.startedAt,
     step: Number.isInteger(snapshot?.step) ? snapshot.step : null,
     rows: (snapshot?.rows ?? []).map((row) => ({
       seq: row.seq,
       kind: row.kind,
-      label: row.kind === "tool" ? workPhrase({ tool: row.name }) : null,
+      label: row.kind === "tool" ? row.title ?? workPhrase({ tool: row.name }) : null,
+      titled: row.kind === "tool" && typeof row.title === "string",
       name: row.kind === "tool" ? row.name : null,
       status: row.status ?? null,
+      durationMs: Number.isFinite(row.startedAt) && Number.isFinite(row.endedAt) ? Math.max(0, row.endedAt - row.startedAt) : null,
       step: Number.isInteger(row.step) ? row.step : null,
       text: row.kind === "output" ? row.text : null
     })),
@@ -122399,12 +122403,17 @@ function ActivityPanel({ bot, roster, useWork }) {
         { key: row.seq },
         (0, import_react142.createElement)(
           "div",
-          { className: "bt-activity-panel-row" },
-          (0, import_react142.createElement)("strong", null, row.kind === "tool" ? row.label : t("Bot output")),
-          row.kind === "tool" && row.name ? (0, import_react142.createElement)("span", { className: "bt-activity-panel-tool" }, row.name) : null,
-          row.status ? (0, import_react142.createElement)("span", null, t(TOOL_STATUS2[row.status] ?? row.status)) : null,
-          row.step !== null ? (0, import_react142.createElement)("span", null, t("Step {step}", { step: row.step })) : null
+          { className: "bt-activity-panel-title" },
+          row.kind === "tool" ? row.label : t("Bot output")
         ),
+        row.kind === "tool" ? (0, import_react142.createElement)(
+          "div",
+          { className: "bt-activity-panel-meta" },
+          row.name ? (0, import_react142.createElement)("span", { className: "bt-activity-panel-tool" }, row.name) : null,
+          row.status ? (0, import_react142.createElement)("span", null, t(TOOL_STATUS2[row.status] ?? row.status)) : null,
+          row.step !== null ? (0, import_react142.createElement)("span", null, t("Step {step}", { step: row.step })) : null,
+          row.durationMs !== null ? (0, import_react142.createElement)("span", null, elapsedLabel(row.durationMs)) : null
+        ) : null,
         row.text ? (0, import_react142.createElement)("p", null, row.text) : null
       ))) : (0, import_react142.createElement)("p", { className: "bt-note" }, snapshot ? t("No execution steps recorded yet.") : t("Loading…"))
     ),
@@ -122432,8 +122441,8 @@ var ACTIVITY_PANEL_CSS = `
 .bt-activity-panel-log{display:grid;gap:6px;list-style:none;margin:0;padding:0}
 .bt-activity-panel-log li{padding:8px 12px;border:1px solid var(--bt-line-2);border-radius:12px}
 .bt-activity-panel-log li>p{margin:4px 0 0;max-height:144px;overflow:auto;white-space:pre-wrap}
-.bt-activity-panel-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.bt-activity-panel-row>span{color:var(--bt-ink-2)}
+.bt-activity-panel-title{font-weight:600;color:var(--bt-ink)}
+.bt-activity-panel-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;color:var(--bt-ink-2);font-size:12px}
 .bt-activity-panel-tool{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 `;
 

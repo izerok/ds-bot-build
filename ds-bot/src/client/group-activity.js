@@ -87,7 +87,8 @@ export function GroupActivityDialog({ selection, room, bot, actions, useWork, us
       snapshot.truncated ? h('p', null, t('Showing recent activity only.')) : null,
       rows.length ? h('ol', { className: 'bt-group-activity-log' }, rows.map(row => h('li', { key: row.seq },
         h('div', { className: 'bt-group-activity-row' },
-          h('strong', null, row.kind === 'tool' ? (row.name || t('Tool call')) : t('Bot output')),
+          h('strong', null, row.kind === 'tool' ? (row.title || row.name || t('Tool call')) : t('Bot output')),
+          row.kind === 'tool' && row.title && row.name ? h('span', null, row.name) : null,
           row.status ? h('span', null, t(TOOL_STATUS[row.status] ?? row.status)) : null,
           Number.isInteger(row.step) ? h('span', null, t('Step {step}', { step: row.step })) : null),
         row.text ? h('p', null, row.text) : null)))
