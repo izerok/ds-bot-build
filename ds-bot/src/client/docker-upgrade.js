@@ -5,6 +5,12 @@ import { createElement as h, useEffect, useRef, useState } from 'react'
 import { t } from './i18n.js'
 import { Dialog } from './ui/dialog.js'
 
+// The fork endpoints are named here, in the lazy About chunk, rather than as
+// named actions in the eager team-core module (eager JS budget).
+const forkCall = (actions, endpoint, payload) => (typeof actions?.hostCall === 'function'
+  ? actions.hostCall(endpoint, payload)
+  : Promise.resolve(null))
+
 function hintOf(state) {
   if (state === null) return t('Checking for updates…')
   if (state.phase === 'upgrading') return t('Upgrading the container… this page reconnects when it is back.')
@@ -23,16 +29,14 @@ export function DockerUpgradeRow({ actions, run, Row }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const timer = useRef(null)
-  const refresh = fresh => (typeof actions.dockerUpdateCheck === 'function'
-    ? actions.dockerUpdateCheck(fresh)
-    : Promise.resolve(null))
+  const refresh = fresh => forkCall(actions, 'docker-update-check', { fresh: fresh === true })
     .then(value => { if (value) setState(previous => ({ ...value, phase: previous?.phase })); return value })
     .catch(() => null)
   useEffect(() => {
     void refresh(false)
     return () => { if (timer.current) clearInterval(timer.current) }
   }, [])
-  if (typeof actions.dockerUpdateCheck !== 'function') return null
+  if (typeof actions?.hostCall !== 'function') return null
 
   const check = () => {
     setBusy(true)
@@ -41,7 +45,7 @@ export function DockerUpgradeRow({ actions, run, Row }) {
   const upgrade = () => {
     setConfirming(false)
     setBusy(true)
-    void run(actions.dockerSelfUpgrade()).then((done) => {
+    void run(forkCall(actions, 'docker-self-upgrade')).then((done) => {
       setBusy(false)
       if (!done) return
       setState(previous => ({ ...previous, phase: 'upgrading' }))
@@ -101,9 +105,8 @@ export function DockerUpgradeRow({ actions, run, Row }) {
 export function NoAuthRow({ actions, run, Row, Switch }) {
   const [state, setState] = useState(null)
   useEffect(() => {
-    if (typeof actions.dockerNoAuth !== 'function') return
     let live = true
-    actions.dockerNoAuth().then(value => { if (live && value) setState(value) }).catch(() => {})
+    forkCall(actions, 'docker-no-auth').then(value => { if (live && value) setState(value) }).catch(() => {})
     return () => { live = false }
   }, [])
   if (state?.applicable !== true || !Switch) return null
@@ -113,7 +116,7 @@ export function NoAuthRow({ actions, run, Row, Switch }) {
   }, h(Switch, {
     label: t('No-login access'),
     on: state.enabled === true,
-    onChange: on => run(actions.setDockerNoAuth(on)).then(done => {
+    onChange: on => run(forkCall(actions, 'docker-no-auth-set', { enabled: on === true })).then(done => {
       if (done) setState(previous => ({ ...previous, enabled: on }))
     }),
   }))
@@ -131,15 +134,14 @@ export function WebAccessRows({ actions, run, Row, Switch }) {
   const [port, setPort] = useState('')
   const [portError, setPortError] = useState(false)
   useEffect(() => {
-    if (typeof actions.webAccess !== 'function') return
     let live = true
-    actions.webAccess().then(value => {
+    forkCall(actions, 'web-access').then(value => {
       if (live && value) { setState(value); setPort(String(value.port ?? 3080)) }
     }).catch(() => {})
     return () => { live = false }
   }, [])
   if (state?.applicable !== true || !Switch) return null
-  const apply = next => run(actions.setWebAccess({ port: state.port, ...next })).then(done => {
+  const apply = next => run(forkCall(actions, 'web-access-set', { port: state.port, ...next })).then(done => {
     if (done) setState(previous => ({ ...previous, ...next }))
   })
   const savePort = () => {

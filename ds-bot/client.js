@@ -41452,12 +41452,11 @@ function teamActions({ call: call2, after, partFor, roster, ui, live: live2, car
     telemetryClientError: (payload) => call2("telemetry-client-error", payload).catch(() => {
     }),
     repoStars: () => call2("repo-stars"),
-    dockerUpdateCheck: (fresh) => call2("docker-update-check", { fresh: fresh === true }),
-    dockerSelfUpgrade: () => call2("docker-self-upgrade"),
-    dockerNoAuth: () => call2("docker-no-auth"),
-    setDockerNoAuth: (enabled) => call2("docker-no-auth-set", { enabled: enabled === true }),
-    webAccess: () => call2("web-access"),
-    setWebAccess: (settings) => call2("web-access-set", settings),
+    // Fork About rows (Docker self-upgrade / no-login / Web access) live in the
+    // lazy settings chunk and name their own endpoints there; only the raw host
+    // call crosses this eager module, keeping the fork rows out of the eager
+    // JS budget. Endpoint classification stays server-side (remote-endpoints).
+    hostCall: call2,
     // A failed action away from any form (a menu, the palette) shows as a toast.
     reportError: (error, where = "action") => {
       noteClientError(where, error);
@@ -89502,6 +89501,7 @@ function UsageQuotasCard() {
 // src/client/docker-upgrade.js
 var import_react76 = require("react");
 init_i18n();
+var forkCall = (actions, endpoint, payload) => typeof actions?.hostCall === "function" ? actions.hostCall(endpoint, payload) : Promise.resolve(null);
 function hintOf(state) {
   if (state === null) return t("Checking for updates…");
   if (state.phase === "upgrading") return t("Upgrading the container… this page reconnects when it is back.");
@@ -89519,7 +89519,7 @@ function DockerUpgradeRow({ actions, run: run2, Row: Row4 }) {
   const [confirming, setConfirming] = (0, import_react76.useState)(false);
   const [busy, setBusy] = (0, import_react76.useState)(false);
   const timer3 = (0, import_react76.useRef)(null);
-  const refresh = (fresh) => (typeof actions.dockerUpdateCheck === "function" ? actions.dockerUpdateCheck(fresh) : Promise.resolve(null)).then((value) => {
+  const refresh = (fresh) => forkCall(actions, "docker-update-check", { fresh: fresh === true }).then((value) => {
     if (value) setState((previous) => ({ ...value, phase: previous?.phase }));
     return value;
   }).catch(() => null);
@@ -89529,7 +89529,7 @@ function DockerUpgradeRow({ actions, run: run2, Row: Row4 }) {
       if (timer3.current) clearInterval(timer3.current);
     };
   }, []);
-  if (typeof actions.dockerUpdateCheck !== "function") return null;
+  if (typeof actions?.hostCall !== "function") return null;
   const check = () => {
     setBusy(true);
     void run2(refresh(true)).then(() => setBusy(false));
@@ -89537,7 +89537,7 @@ function DockerUpgradeRow({ actions, run: run2, Row: Row4 }) {
   const upgrade = () => {
     setConfirming(false);
     setBusy(true);
-    void run2(actions.dockerSelfUpgrade()).then((done) => {
+    void run2(forkCall(actions, "docker-self-upgrade")).then((done) => {
       setBusy(false);
       if (!done) return;
       setState((previous) => ({ ...previous, phase: "upgrading" }));
@@ -89600,9 +89600,8 @@ function DockerUpgradeRow({ actions, run: run2, Row: Row4 }) {
 function NoAuthRow({ actions, run: run2, Row: Row4, Switch: Switch2 }) {
   const [state, setState] = (0, import_react76.useState)(null);
   (0, import_react76.useEffect)(() => {
-    if (typeof actions.dockerNoAuth !== "function") return;
     let live2 = true;
-    actions.dockerNoAuth().then((value) => {
+    forkCall(actions, "docker-no-auth").then((value) => {
       if (live2 && value) setState(value);
     }).catch(() => {
     });
@@ -89617,7 +89616,7 @@ function NoAuthRow({ actions, run: run2, Row: Row4, Switch: Switch2 }) {
   }, (0, import_react76.createElement)(Switch2, {
     label: t("No-login access"),
     on: state.enabled === true,
-    onChange: (on2) => run2(actions.setDockerNoAuth(on2)).then((done) => {
+    onChange: (on2) => run2(forkCall(actions, "docker-no-auth-set", { enabled: on2 === true })).then((done) => {
       if (done) setState((previous) => ({ ...previous, enabled: on2 }));
     })
   }));
@@ -89629,9 +89628,8 @@ function WebAccessRows({ actions, run: run2, Row: Row4, Switch: Switch2 }) {
   const [port, setPort] = (0, import_react76.useState)("");
   const [portError, setPortError] = (0, import_react76.useState)(false);
   (0, import_react76.useEffect)(() => {
-    if (typeof actions.webAccess !== "function") return;
     let live2 = true;
-    actions.webAccess().then((value) => {
+    forkCall(actions, "web-access").then((value) => {
       if (live2 && value) {
         setState(value);
         setPort(String(value.port ?? 3080));
@@ -89643,7 +89641,7 @@ function WebAccessRows({ actions, run: run2, Row: Row4, Switch: Switch2 }) {
     };
   }, []);
   if (state?.applicable !== true || !Switch2) return null;
-  const apply2 = (next) => run2(actions.setWebAccess({ port: state.port, ...next })).then((done) => {
+  const apply2 = (next) => run2(forkCall(actions, "web-access-set", { port: state.port, ...next })).then((done) => {
     if (done) setState((previous) => ({ ...previous, ...next }));
   });
   const savePort = () => {

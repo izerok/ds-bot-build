@@ -686,12 +686,11 @@ export function teamActions({ call, after, partFor, roster, ui, live, cards, hel
     telemetryClearLog: () => call('telemetry-clear-log'),
     telemetryClientError: payload => call('telemetry-client-error', payload).catch(() => {}),
     repoStars: () => call('repo-stars'),
-    dockerUpdateCheck: fresh => call('docker-update-check', { fresh: fresh === true }),
-    dockerSelfUpgrade: () => call('docker-self-upgrade'),
-    dockerNoAuth: () => call('docker-no-auth'),
-    setDockerNoAuth: enabled => call('docker-no-auth-set', { enabled: enabled === true }),
-    webAccess: () => call('web-access'),
-    setWebAccess: settings => call('web-access-set', settings),
+    // Fork About rows (Docker self-upgrade / no-login / Web access) live in the
+    // lazy settings chunk and name their own endpoints there; only the raw host
+    // call crosses this eager module, keeping the fork rows out of the eager
+    // JS budget. Endpoint classification stays server-side (remote-endpoints).
+    hostCall: call,
     // A failed action away from any form (a menu, the palette) shows as a toast.
     reportError: (error, where = 'action') => {
       noteClientError(where, error)
