@@ -98,10 +98,10 @@ export function DockerUpgradeRow({ actions, run, Row }) {
       : null)
 }
 
-// Fork no-auth switch (Docker image): default on — anyone who can reach
-// the port is the owner. Turning it off restores DSH's token login; the
-// change applies immediately (the gate reads the persisted setting per
-// request) and survives restarts. Hidden outside the Docker image.
+// Fork no-auth switch (Docker image and desktop app): default on —
+// anyone who can reach the port is the owner. Turning it off restores
+// DSH's token login; the change applies immediately (the gate reads the
+// persisted setting per request) and survives restarts.
 export function NoAuthRow({ actions, run, Row, Switch }) {
   const [state, setState] = useState(null)
   useEffect(() => {
@@ -123,9 +123,9 @@ export function NoAuthRow({ actions, run, Row, Switch }) {
 }
 
 // The LAN + no-login combination is the dangerous one: on the LAN anyone
-// reaching the port would be the owner. Desktop keeps token login, Docker
-// keeps its published-port boundary; the warning shows whenever LAN
-// exposure is on so the combination is never silent.
+// reaching the port is the owner, and no-login defaults on — so the
+// warning shows whenever LAN exposure is on, and the off-state hint says
+// so too. The combination is never silent.
 export const webAccessWarning = state => state?.lan === true
 
 export function WebAccessRows({ actions, run, Row, Switch }) {
@@ -173,7 +173,7 @@ export function WebAccessRows({ actions, run, Row, Switch }) {
       label: t('LAN access'),
       hint: webAccessWarning(state)
         ? t('Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.')
-        : t('Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.'),
+        : t('Also serve the Web UI on your LAN address. With no-login access on (the default), anyone on your LAN is the owner. Applies after restarting the desktop app.'),
     },
       state.lan !== true
         ? h('label', { className: 'bt-set-hint' },

@@ -1914,7 +1914,7 @@ export const JA = {
   "Save port": "ポートを保存",
   "Port must be a whole number from 1024 to 65535": "ポートは 1024〜65535 の整数にしてください",
   "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "このコンピュータのポート {port} で Web UI を提供し、ブラウザで開けるようにします。デスクトップアプリ再起動後に反映。",
-  "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "LAN アドレスでも Web UI を提供します。トークンログインは引き続き必要です。再起動後に反映。",
+  "Also serve the Web UI on your LAN address. With no-login access on (the default), anyone on your LAN is the owner. Applies after restarting the desktop app.": "LAN アドレスでも Web UI を提供します。ログイン不要アクセスがオン（既定）の場合、LAN 内の誰もがオーナーになります。再起動後に反映。",
   "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "警告：LAN 内の誰でもログインページを開けます。ログインなしアクセスもオンなら、LAN 内の誰でも所有者になります。このポートを公開インターネットに出さないでください。",
   "I understand this exposes DS Bot to my LAN": "DS Bot が LAN に公開されることを理解しています",
   "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "オン：このポートに届く人は誰でも所有者になります（トークン不要）。信頼できるネットワーク内だけで使い、公開インターネットには決して出さないでください。オフ：元のトークンログインが適用されます。即時反映。",

@@ -76,3 +76,46 @@ test('occupied port logs a clear error instead of silently moving', async (t) =>
   await new Promise(resolve => setTimeout(resolve, 300))
   assert.match(logs.join('\n'), /already in use; pick another port/)
 })
+
+test('no-auth gate: default on, switch off restores token login, hot-effective', async (t) => {
+  const { installNoAuthGate, readNoAuth } = await import('../src/web-access.mjs')
+  const home = mkdtempSync(join(tmpdir(), 'ds-bot-no-auth-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const env = { DSH_HOME: home }
+  // No setting file yet: default on.
+  assert.equal(readNoAuth(env), true)
+  const auth = { isAuthenticated: () => false }
+  const connection = { browserAuth: auth }
+  assert.equal(installNoAuthGate(connection, env), true)
+  assert.equal(auth.isAuthenticated({}), true)
+  // Switch off: persisted setting restores the original token check,
+  // without reinstalling the gate (hot-effective).
+  mkdirSync(join(home, 'bot'), { recursive: true })
+  writeFileSync(join(home, 'bot', 'no-auth.json'), JSON.stringify({ enabled: false }))
+  assert.equal(readNoAuth(env), false)
+  assert.equal(auth.isAuthenticated({}), false)
+  // Switch back on.
+  writeFileSync(join(home, 'bot', 'no-auth.json'), JSON.stringify({ enabled: true }))
+  assert.equal(auth.isAuthenticated({}), true)
+  // DS_BOT_NO_AUTH=0 forces token login even with the switch on.
+  assert.equal(readNoAuth({ ...env, DS_BOT_NO_AUTH: '0' }), false)
+  // Installing twice does not stack wrappers.
+  assert.equal(installNoAuthGate(connection, env), true)
+  assert.equal(auth.isAuthenticated({}), true)
+})
+
+test('no-auth gate: unexpected connection shape leaves token login untouched', async () => {
+  const { installNoAuthGate } = await import('../src/web-access.mjs')
+  assert.equal(installNoAuthGate(undefined), false)
+  assert.equal(installNoAuthGate({}), false)
+  assert.equal(installNoAuthGate({ browserAuth: {} }), false)
+  // A genuine token session still passes through the original check.
+  const home = mkdtempSync(join(tmpdir(), 'ds-bot-no-auth-'))
+  mkdirSync(join(home, 'bot'), { recursive: true })
+  writeFileSync(join(home, 'bot', 'no-auth.json'), JSON.stringify({ enabled: false }))
+  const auth = { isAuthenticated: request => request?.headers?.cookie === 'ok' }
+  assert.equal(installNoAuthGate({ browserAuth: auth }, { DSH_HOME: home }), true)
+  assert.equal(auth.isAuthenticated({ headers: { cookie: 'ok' } }), true)
+  assert.equal(auth.isAuthenticated({ headers: {} }), false)
+  rmSync(home, { recursive: true, force: true })
+})

@@ -1978,7 +1978,7 @@ export const ZH = {
   "Save port": "保存端口",
   "Port must be a whole number from 1024 to 65535": "端口必须是 1024 到 65535 的整数",
   "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "在本机 {port} 端口提供 Web 界面，浏览器可打开。重启桌面端后生效。",
-  "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "同时在局域网地址提供 Web 界面。仍需 token 登录。重启桌面端后生效。",
+  "Also serve the Web UI on your LAN address. With no-login access on (the default), anyone on your LAN is the owner. Applies after restarting the desktop app.": "同时在局域网地址提供 Web 界面。免登录访问开启时（默认开启），局域网内任何人都是 owner。重启桌面端后生效。",
   "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "警告：局域网内任何人都能打开登录页。若免登录访问同时开启，局域网内任何人都是 owner。绝不要把这个端口暴露到公网。",
   "I understand this exposes DS Bot to my LAN": "我明白这会把 DS Bot 暴露到局域网",
   'On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.': '开：能连上这个端口的人就是 owner，无需 token。只放在可信网络，绝不要暴露到公网。关：恢复原有 token 登录。立即生效。',

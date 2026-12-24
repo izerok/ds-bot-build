@@ -139,3 +139,21 @@ test('web access port validates range and persists custom value', async (t) => {
   assert.equal(setWebAccessSettings(home, { web: true, lan: false, port: 18080 }).port, 18080)
   assert.equal(webAccessSettings(home).port, 18080)
 })
+
+test('no-auth routes apply on desktop too, not only in Docker', async (t) => {
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { dockerSelfUpgradeRoutes, install } = await import('../src/host/docker-self-upgrade.js')
+  const home = mkdtempSync(join(tmpdir(), 'ds-bot-no-auth-desktop-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const rt = { home }
+  install(rt)
+  const routes = dockerSelfUpgradeRoutes(rt)
+  // This sandbox is not the Docker image, so applicable:true here is the
+  // desktop form: the switch shows and persists with default on.
+  assert.deepEqual(await routes['docker-no-auth'].handler({ remote: false }), { applicable: true, enabled: true })
+  assert.deepEqual(await routes['docker-no-auth-set'].handler({ body: { enabled: false }, remote: false }), { applicable: true, enabled: false })
+  assert.deepEqual(await routes['docker-no-auth'].handler({ remote: false }), { applicable: true, enabled: false })
+  await assert.rejects(() => routes['docker-no-auth'].handler({ remote: true }), /only available on this computer/)
+})

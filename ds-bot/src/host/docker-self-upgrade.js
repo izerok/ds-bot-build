@@ -24,10 +24,11 @@ const RESULT_FILE = 'docker-self-upgrade.json'
 export const NO_AUTH_FILE = 'no-auth.json'
 
 // Fork no-auth gate: the Docker image patches DSH's isAuthenticated() to
-// consult this file on every request, so the Settings switch takes effect
-// immediately and survives container restarts in the data volume. Default
-// on (the fork's historical behavior); turning it off restores DSH's
-// original launch-token/cookie login.
+// consult this file on every request, and the desktop host wraps the same
+// method at boot (app/src/web-access.mjs), so the Settings switch takes
+// effect immediately in both forms and survives restarts. Default on (the
+// fork's historical behavior); turning it off restores DSH's original
+// launch-token/cookie login. DS_BOT_NO_AUTH=0 forces it off.
 export function noAuthEnabled(home) {
   if (typeof home !== 'string') return true
   try {
@@ -270,8 +271,11 @@ export function install(rt) {
   Object.assign(rt, {
     dockerUpdateCheck: check,
     dockerSelfUpgrade: startUpgrade,
-    dockerNoAuth: () => ({ applicable: inDocker, enabled: noAuthEnabled(rt.home) }),
-    setDockerNoAuth: enabled => ({ applicable: inDocker, enabled: setNoAuthEnabled(rt.home, enabled) }),
+    // No-auth applies in both forms: Docker via the image patch, desktop
+    // via the host's BrowserAuth wrap. Endpoint names keep the docker-
+    // prefix they shipped with.
+    dockerNoAuth: () => ({ applicable: true, enabled: noAuthEnabled(rt.home) }),
+    setDockerNoAuth: enabled => ({ applicable: true, enabled: setNoAuthEnabled(rt.home, enabled) }),
     webAccess: () => ({ applicable: !inDocker, ...webAccessSettings(rt.home) }),
     setWebAccess: body => ({ applicable: !inDocker, ...setWebAccessSettings(rt.home, body ?? {}) }),
   })

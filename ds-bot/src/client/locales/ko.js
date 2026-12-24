@@ -1908,7 +1908,7 @@ export const KO = {
   "Save port": "포트 저장",
   "Port must be a whole number from 1024 to 65535": "포트는 1024~65535 사이의 정수여야 합니다",
   "Serve the Web UI on this computer at port {port} so a browser can open it. Applies after restarting the desktop app.": "이 컴퓨터의 {port} 포트에서 웹 UI를 제공해 브라우저로 열 수 있게 합니다. 데스크톱 앱 재시작 후 적용.",
-  "Also serve the Web UI on your LAN address. Token login still applies. Applies after restarting the desktop app.": "LAN 주소에서도 웹 UI를 제공합니다. 토큰 로그인은 그대로 적용됩니다. 재시작 후 적용.",
+  "Also serve the Web UI on your LAN address. With no-login access on (the default), anyone on your LAN is the owner. Applies after restarting the desktop app.": "LAN 주소에서도 웹 UI를 제공합니다. 로그인 없는 액세스가 켜져 있으면(기본값) LAN의 누구나 소유자가 됩니다. 재시작 후 적용.",
   "Warning: anyone on your LAN can open the login page. If no-login access is also on, anyone on the LAN is the owner. Never expose this port to the public internet.": "경고: LAN 안의 누구나 로그인 페이지를 열 수 있습니다. 로그인 없는 접근도 켜져 있으면 LAN 안의 누구나 소유자입니다. 이 포트를 공개 인터넷에 절대 노출하지 마세요.",
   "I understand this exposes DS Bot to my LAN": "DS Bot이 LAN에 노출됨을 이해합니다",
   "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "켜짐: 이 포트에 닿을 수 있는 사람은 누구나 소유자입니다(토큰 불필요). 신뢰할 수 있는 네트워크에서만 사용하고 공개 인터넷에 절대 노출하지 마세요. 꺼짐: 원래 토큰 로그인이 적용됩니다. 즉시 적용.",

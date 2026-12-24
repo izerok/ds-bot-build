@@ -4,9 +4,9 @@
 // Web UI on a fixed port — loopback for Web access, the machine's LAN
 // address for LAN access. DSH binds one concrete address and checks the
 // Host header, so this is an HTTP/WebSocket proxy that rewrites Host to
-// the loopback origin instead of rebinding DSH. Token login still applies
-// to browsers; nothing here weakens it. Read once at boot: switch changes
-// apply after restarting the desktop app.
+// the loopback origin instead of rebinding DSH. Read once at boot: switch
+// changes apply after restarting the desktop app. Authentication is the
+// fork no-auth gate below, shared with the desktop window itself.
 import { createServer, request as httpRequest } from 'node:http'
 import { connect } from 'node:net'
 import { readFileSync } from 'node:fs'
@@ -27,6 +27,36 @@ export function readWebAccess(env = process.env) {
   } catch {
     return { web: false, lan: false, port: WEB_ACCESS_PORT }
   }
+}
+
+// Fork no-auth gate (desktop): the Settings switch (bot/no-auth.json in
+// the Bot home, written by ds-bot's host routes) defaults on — anyone who
+// can reach the port is the owner, no token needed, same as the Docker
+// image. Turning it off restores DSH's token login; DS_BOT_NO_AUTH=0
+// forces it off. Read per request, so the switch is hot-effective.
+export function readNoAuth(env = process.env) {
+  if (env.DS_BOT_NO_AUTH === '0') return false
+  const dshHome = resolve(env.DSH_HOME?.trim() ? env.DSH_HOME : join(homedir(), '.dsh'))
+  try {
+    return JSON.parse(readFileSync(join(dshHome, 'bot', 'no-auth.json'), 'utf8')).enabled !== false
+  } catch {
+    return true
+  }
+}
+
+// Wrap the connection service's BrowserAuth so every surface the desktop
+// host serves — the window's loopback origin and the Web/LAN proxy, which
+// forwards to the same server — honors the switch. This is the runtime
+// twin of the Docker image's isAuthenticated patch. Returns false (token
+// login untouched) when the connection shape is not the expected one.
+export function installNoAuthGate(connection, env = process.env) {
+  const auth = connection?.browserAuth
+  if (auth === null || typeof auth !== 'object' || typeof auth.isAuthenticated !== 'function') return false
+  if (auth.__dsBotNoAuthGate === true) return true
+  const original = auth.isAuthenticated.bind(auth)
+  auth.isAuthenticated = (request, secure = false) => readNoAuth(env) || original(request, secure)
+  auth.__dsBotNoAuthGate = true
+  return true
 }
 
 export function lanAddress(interfaces = networkInterfaces()) {
