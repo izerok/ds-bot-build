@@ -1919,7 +1919,7 @@ export const FR = {
   "I understand this exposes DS Bot to my LAN": "Je comprends que cela expose DS Bot à mon LAN",
   "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "Activé : quiconque peut atteindre ce port est le propriétaire, sans jeton. Gardez DS Bot sur un réseau de confiance, ne l’exposez jamais à Internet public. Désactivé : la connexion par jeton d’origine s’applique. Effet immédiat.",
   'Bot activity': 'Activité',
-  'Needs your approval': 'Approbation requise',
+  'Awaiting your approval': 'Approbation requise',
   'Waited {time}': 'En attente depuis {time}',
   'View all activity in details': 'Voir toute l\'activité dans les détails',
   'Also at work in groups': 'Aussi au travail dans des groupes',

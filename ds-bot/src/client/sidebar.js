@@ -222,7 +222,7 @@ const BotRow = memo(function BotRow({ bot, roster, actions, useSessions, useBotC
   },
   h(BotAvatar, { bot, size: wide ? 36 : 44, state, main }),
   wide ? h('span', { className: 'bt-row-body' },
-    h('span', { className: 'bt-row-name' }, h('span', { className: 'bt-row-title' }, bot.name), approvalWait ? h('span', { className: 'bt-wait-badge' }, t('Needs your approval')) : null, bot.engine ? h(AgentBadge, { engine: bot.engine }) : null, bot.role ? h('span', { className: 'bt-tag' }, bot.role) : null, pinned ? h(PinMark) : null),
+    h('span', { className: 'bt-row-name' }, h('span', { className: 'bt-row-title' }, bot.name), approvalWait ? h('span', { className: 'bt-wait-badge' }, t('Awaiting your approval')) : null, bot.engine ? h(AgentBadge, { engine: bot.engine }) : null, bot.role ? h('span', { className: 'bt-tag' }, bot.role) : null, pinned ? h(PinMark) : null),
     waitLine ? previewLine('bt-row-preview bt-row-preview-wait', approvalWait && waitTitle ? waitTitle : waitLine, approvalWait && askTime ? t('Waited {time}', { time: askTime }) : askTime)
       : runningLine ? h('span', { className: 'bt-row-preview bt-row-line' }, h('span', { className: 'bt-live-dot', 'aria-hidden': true }), h('span', { className: 'bt-row-text' }, runningLine), Number.isFinite(runningSince) ? h(Elapsed, { at: runningSince, className: 'bt-row-time', dot: false }) : null)
         : awayLine ? h('span', { className: 'bt-row-preview bt-row-line' }, h('span', { className: 'bt-live-dot', 'aria-hidden': true }), h('span', { className: 'bt-row-text' }, h(Shimmer, null, awayLine)), awayTime ? h('span', { className: 'bt-row-time' }, awayTime) : null)

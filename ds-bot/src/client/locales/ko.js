@@ -1913,7 +1913,7 @@ export const KO = {
   "I understand this exposes DS Bot to my LAN": "DS Bot이 LAN에 노출됨을 이해합니다",
   "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "켜짐: 이 포트에 닿을 수 있는 사람은 누구나 소유자입니다(토큰 불필요). 신뢰할 수 있는 네트워크에서만 사용하고 공개 인터넷에 절대 노출하지 마세요. 꺼짐: 원래 토큰 로그인이 적용됩니다. 즉시 적용.",
   'Bot activity': '활동',
-  'Needs your approval': '승인 필요',
+  'Awaiting your approval': '승인 필요',
   'Waited {time}': '{time} 대기 중',
   'View all activity in details': '세부 정보에서 전체 활동 보기',
   'Also at work in groups': '그룹에서도 작업 중',

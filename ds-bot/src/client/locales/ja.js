@@ -1919,7 +1919,7 @@ export const JA = {
   "I understand this exposes DS Bot to my LAN": "DS Bot が LAN に公開されることを理解しています",
   "On: anyone who can reach this port is the owner, no token needed. Keep DS Bot on a trusted network and never expose it to the public internet. Off: the original token login applies. Takes effect immediately.": "オン：このポートに届く人は誰でも所有者になります（トークン不要）。信頼できるネットワーク内だけで使い、公開インターネットには決して出さないでください。オフ：元のトークンログインが適用されます。即時反映。",
   'Bot activity': 'アクティビティ',
-  'Needs your approval': '承認待ち',
+  'Awaiting your approval': '承認待ち',
   'Waited {time}': '{time} 待機中',
   'View all activity in details': '詳細で全アクティビティを見る',
   'Also at work in groups': 'グループでも作業中',

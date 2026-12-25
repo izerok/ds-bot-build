@@ -71,7 +71,7 @@ export function ActivityBar({ bot, sessionId, useWork, actions }) {
     },
     h('span', { className: `bt-live-dot${model.waiting ? ' bt-live-dot-wait' : ''}`, 'aria-hidden': true }),
     h('span', { className: 'bt-activity-bar-title' }, model.title),
-    model.waiting ? h('span', { className: 'bt-wait-badge' }, t('Needs your approval')) : null,
+    model.waiting ? h('span', { className: 'bt-wait-badge' }, t('Awaiting your approval')) : null,
     h('span', { className: 'bt-activity-bar-meta' }, meta.flatMap((part, i) => i ? [' · ', part] : [part])),
     h('span', { className: `bt-activity-bar-chev${open ? ' bt-activity-bar-chev-open' : ''}`, 'aria-hidden': true }, h(ChevronDownIcon))),
     open && Panel ? h(Panel, { model, sessionId, actions, onClose: () => setOpen(false) }) : null)

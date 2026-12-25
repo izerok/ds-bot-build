@@ -214,7 +214,7 @@ test('a running Bot\'s sidebar row shows what it is doing', () => {
   const collect = (node) => {
     if (Array.isArray(node)) { node.forEach(collect); return }
     if (!node || typeof node !== 'object') return
-    if (node.props?.className === 'bt-row-preview') previews.push(node)
+    if (node.props?.className?.split(' ').includes('bt-row-preview')) previews.push(node)
     collect(node.props?.children)
   }
   const textOf = (node) => {
