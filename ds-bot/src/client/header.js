@@ -7,6 +7,7 @@ import { ArrowUpIcon, CloseIcon, ArrowDownIcon, GoalIcon, MemoryIcon, SearchIcon
 import { botPendingOf, dmMarkState, lastTurnFailed, latestTurnOf, useBotApprovals, useBotHandoff, useBotPreparing, BotAvatar, RoomAvatar } from './mark.js'
 import { AgentBadge } from './agent-badge.js'
 import { ActivityIndicator } from './activity-row.js'
+import { ActivityBar } from './activity-bar.js'
 import { clockLabel, EarlierParts, newDividerIn, openingTurn, unseenSince } from './cells.js'
 import { syncHostAncestors } from './chat-room.js'
 import { GoalIsland, goalView } from './goal.js'
@@ -592,6 +593,7 @@ export function HeaderPill({ sessionId, useRoster, useSessions, useSessionStatus
         onClick: () => actions.openGroupSearch(room.id),
       }, h(SearchIcon))
       : null,
+    bot && !away ? h(ActivityBar, { key: `activity-bar:${bot.id}`, bot, sessionId, useWork, actions }) : null,
     h(NewMessagePills, { key: sessionId, sessionId, headRef, useSessions, useUi, useTurnClock }),
     h(ActivityIndicator, { key: `activity:${sessionId}`, sessionId, away, useRoster, useSessionStatus, useSession, useLive, useWork, actions }))
 }

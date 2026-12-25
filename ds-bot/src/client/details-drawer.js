@@ -242,6 +242,7 @@ export function DetailsDrawer({ sessionId, startRenaming, startTab, hasStrip, ex
   const [tab, setTab] = useState(
     startTab === 'computer' && owner && roster.computer?.enabled === true ? 'computer'
       : startTab === 'browser' && owner ? 'browser'
+      : startTab === 'activity' && owner ? 'activity'
       : 'details',
   )
   const room = roster.roomsById[sessionId]

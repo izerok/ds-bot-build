@@ -456,6 +456,8 @@ export interface HostRuntime {
   currentReleaseVersion: any
   /** @owner src/host/session-recovery.js */
   decorateCorruptSessionError: any
+  /** @owner src/host/session-follow.js */
+  decorateWorkTitles: any
   /** @owner src/host/deepseek-services.js */
   deepseekEndpoint: any
   /** @owner src/host/models.js */

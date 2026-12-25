@@ -1944,7 +1944,7 @@ export function Shimmer({ children }) {
 // The time since `at`, from 1s. It ticks on its own whole seconds, so its parent does
 // not render again each second. `dot` leads it with a separator, for a line it ends.
 export function Elapsed({ at, className, dot = true }) {
-  const [now, setNow] = useState(Date.now)
+  const [now, setNow] = useState(Date.now())
   useEffect(() => {
     let timer = 0
     const tick = () => {
@@ -2058,7 +2058,11 @@ export function localActivityNote(raw, fallbackTool) {
 // call's own description, else the kind of tool and what it works on. `doing` is a work
 // entry, or just a tool name.
 export function workPhrase(doing) {
-  const { tool, said, note, target, switching, folder } = typeof doing === 'string' ? { tool: doing } : doing ?? {}
+  const { tool, said, note, target, switching, folder, title } = typeof doing === 'string' ? { tool: doing } : doing ?? {}
+  // The step's AI-written title (the Bot's own words, else host-named) is the
+  // name everywhere; the phrase table below is only the placeholder while a
+  // title is still being written.
+  if (typeof title === 'string' && title.trim() !== '') return title.replace(/[\s.。…]+$/u, '')
   if (switching) return folder === true ? t('Switching working folder') : t('Moving to a fresh conversation')
   const safeNote = typeof note === 'string' && metaToolTextName(note.trim()) !== undefined ? undefined : note
   const own = (said || safeNote)?.replace(/[\s.。…]+$/u, '')

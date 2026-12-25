@@ -188,6 +188,27 @@ export function install(rt) {
     for (const row of trace.rows) { delete row.titleKey; delete row.summary }
     return trace
   }
+  // The same titles on the live work state, so the sidebar rows and the chat
+  // activity bar name the current step without polling the projection. The
+  // doing entries arrive with `titleKey`/`summary` only when the Bot gave no
+  // words of its own; naming reuses the panel's cache and cooldown, and the
+  // inputs are stripped before the state answer leaves the host. Summaries
+  // were sanitized where the doing entry was built (turns.js doingOf).
+  rt.decorateWorkTitles = (work) => {
+    const rows = []
+    for (const entry of Object.values(work?.bots ?? {})) if (entry?.titleKey) rows.push({ kind: 'tool', name: entry.tool, titleKey: entry.titleKey, summary: entry.summary, entry })
+    for (const entries of Object.values(work?.rooms ?? {})) {
+      for (const entry of entries ?? []) if (entry?.titleKey) rows.push({ kind: 'tool', name: entry.tool, titleKey: entry.titleKey, summary: entry.summary, entry })
+    }
+    for (const entry of Object.values(work?.agents ?? {})) if (entry?.titleKey) rows.push({ kind: 'tool', name: entry.tool, titleKey: entry.titleKey, summary: entry.summary, entry })
+    if (rows.length > 0) titler.decorate(rows, value => value)
+    for (const row of rows) {
+      if (row.title !== undefined) row.entry.title = row.title
+      delete row.entry.titleKey
+      delete row.entry.summary
+    }
+    return work
+  }
   const encoder = new TextEncoder()
   const controller = () => ctx.sessionController
   /** @type {Set<() => void>} */

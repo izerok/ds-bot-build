@@ -13,7 +13,7 @@ import { botState, dmPreparingOf, lastTurnFailed, latestTurnOf, BotMark, BotAvat
 export { botPendingOf } from './mark.js'
 import { AgentBadge } from './agent-badge.js'
 import { reducedMotion } from './activity-row.js'
-import { Shimmer, workPhrase } from './cells.js'
+import { Elapsed, Shimmer, workPhrase } from './cells.js'
 import { SPRING_GLIDE, SPRING_POP, SPRING_SHAPE, SPRING_SLIDE, SPRING_TAP, liveSprings, stepMenuFocus, useAutoHideScrollbar, useLinger, useViewport, viewBottom } from './motion.js'
 import { hostText, t } from './i18n.js'
 import { clientErrors } from './diagnostics.js'
@@ -71,7 +71,7 @@ const useGroupWork = (useWork, pick) => {
   const raw = useReadWork(work => JSON.stringify(pick(work.rooms ?? {})))
   return useMemo(() => JSON.parse(raw), [raw])
 }
-const doingOf = ({ tool, said, note, target, switching, since }) => ({ tool, said, note, target, switching, since })
+const doingOf = ({ tool, said, note, target, switching, since, title, step }) => ({ tool, said, note, target, switching, since, title, step })
 const workLine = (lead, doing, more) => h(Shimmer, null, `${lead} · ${workPhrase(doing)}…${more > 0 ? ` +${more}` : ''}`)
 // The row already names the Bot; its own-chat preview is just what it is doing.
 const doingLine = doing => h(Shimmer, null, `${workPhrase(doing)}…`)
@@ -138,6 +138,11 @@ const BotRow = memo(function BotRow({ bot, roster, actions, useSessions, useBotC
   })
   const preparing = dmPrepRaw !== ''
   const activeRun = running || preparing
+  // The own-chat work entry carries the current step's AI title and turn start,
+  // so the row names what the Bot is doing without opening the drawer.
+  const dmWorkRaw = useReadPrep(work => JSON.stringify(work.bots?.[id] ?? null))
+  const dmWork = useMemo(() => JSON.parse(dmWorkRaw), [dmWorkRaw])
+  const dmDoingEntry = dmWork && dmWork.roomId === undefined ? dmWork : null
   // Work in a group runs in a Session of its own, so the Bot's chat stays idle meanwhile.
   const groups = useGroupWork(useWork, rooms => Object.entries(rooms).flatMap(([roomId, entries]) => entries.filter(entry => entry.botId === id).map(entry => ({ roomId, ...doingOf(entry) }))))
   const away = !activeRun && groups.length > 0
@@ -159,8 +164,11 @@ const BotRow = memo(function BotRow({ bot, roster, actions, useSessions, useBotC
   // A Bot running in its own chat previews what it is doing, like a group's row.
   const runningDoing = preparing
     ? { tool: 'capabilities', ...(dmPrepRaw.startsWith('note:') ? { note: dmPrepRaw.slice(5) } : {}) }
-    : (dmDoing ?? 'working')
+    : (dmDoingEntry ?? dmDoing ?? 'working')
+  const runningSince = dmDoingEntry?.since
   const runningLine = activeRun && !asks.blocking ? doingLine(runningDoing) : null
+  const approvalWait = asks.blocking !== undefined && ['approval', 'computer', 'secret', 'connector', 'mail', 'learning'].includes(asks.blocking.kind)
+  const waitTitle = dmDoingEntry?.title ?? (dmDoingEntry ? workPhrase(dmDoingEntry) : null)
   const awayLine = away ? awayText(roster, groups[0], groups.length - 1) : ''
   const useReadWaits = useWork ?? useNullJson
   const waitsRaw = useReadWaits(work => JSON.stringify(work.waiting?.[id] ?? null))
@@ -175,7 +183,7 @@ const BotRow = memo(function BotRow({ bot, roster, actions, useSessions, useBotC
   const awayTime = away ? minutesLabel(groups[0].since, now) : ''
   const waitsTime = minutesLabel(waitsAt, now)
   const statusLines = [
-    waitLine || deferredWaitLine ? withTime(waitLine || deferredWaitLine, askTime) : '',
+    waitLine || deferredWaitLine ? withTime(approvalWait && waitTitle ? waitTitle : waitLine || deferredWaitLine, askTime) : '',
     runningLine ? `${workPhrase(runningDoing)}…` : '',
     awayLine ? withTime(awayLine, awayTime) : '',
     waitsFor ? withTime(waitsFor, waitsTime) : '',
@@ -214,16 +222,18 @@ const BotRow = memo(function BotRow({ bot, roster, actions, useSessions, useBotC
   },
   h(BotAvatar, { bot, size: wide ? 36 : 44, state, main }),
   wide ? h('span', { className: 'bt-row-body' },
-    h('span', { className: 'bt-row-name' }, h('span', { className: 'bt-row-title' }, bot.name), bot.engine ? h(AgentBadge, { engine: bot.engine }) : null, bot.role ? h('span', { className: 'bt-tag' }, bot.role) : null, pinned ? h(PinMark) : null),
-    waitLine ? previewLine('bt-row-preview bt-row-preview-wait', waitLine, askTime)
-      : runningLine ? h('span', { className: 'bt-row-preview' }, runningLine)
-        : awayLine ? previewLine('bt-row-preview', h(Shimmer, null, awayLine), awayTime)
+    h('span', { className: 'bt-row-name' }, h('span', { className: 'bt-row-title' }, bot.name), approvalWait ? h('span', { className: 'bt-wait-badge' }, t('Needs your approval')) : null, bot.engine ? h(AgentBadge, { engine: bot.engine }) : null, bot.role ? h('span', { className: 'bt-tag' }, bot.role) : null, pinned ? h(PinMark) : null),
+    waitLine ? previewLine('bt-row-preview bt-row-preview-wait', approvalWait && waitTitle ? waitTitle : waitLine, approvalWait && askTime ? t('Waited {time}', { time: askTime }) : askTime)
+      : runningLine ? h('span', { className: 'bt-row-preview bt-row-line' }, h('span', { className: 'bt-live-dot', 'aria-hidden': true }), h('span', { className: 'bt-row-text' }, runningLine), Number.isFinite(runningSince) ? h(Elapsed, { at: runningSince, className: 'bt-row-time', dot: false }) : null)
+        : awayLine ? h('span', { className: 'bt-row-preview bt-row-line' }, h('span', { className: 'bt-live-dot', 'aria-hidden': true }), h('span', { className: 'bt-row-text' }, h(Shimmer, null, awayLine)), awayTime ? h('span', { className: 'bt-row-time' }, awayTime) : null)
           : deferredWaitLine ? previewLine('bt-row-preview bt-row-preview-wait', deferredWaitLine, askTime)
             : waitsFor ? previewLine('bt-row-preview', waitsFor, waitsTime)
               : preview ? h('span', { className: 'bt-row-preview' }, preview) : null) : null,
   wide && alert && !active ? h('span', { className: 'bt-unread bt-unread-wait', 'aria-hidden': true })
     : wide && unread && !active ? h('span', { className: 'bt-unread', 'aria-hidden': true })
-      : !wide && !active && (alert || unread) ? h('span', { className: `bt-dot${alert ? ' bt-dot-wait' : ''}`, 'aria-hidden': true }) : null)
+      : !wide && alert ? h('span', { className: 'bt-dot bt-dot-wait', 'aria-hidden': true })
+        : !wide && (activeRun || away) ? h('span', { className: 'bt-dot bt-dot-live', 'aria-hidden': true })
+          : !wide && !active && unread ? h('span', { className: 'bt-dot', 'aria-hidden': true }) : null)
 }, sameBotRow, 'BotRow')
 
 const sameRoomRow = (a, b) => a.room === b.room

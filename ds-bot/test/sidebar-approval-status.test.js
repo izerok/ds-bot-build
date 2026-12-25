@@ -910,7 +910,7 @@ test('DM capabilities preparation marks sidebar, header, and details avatars wor
   const [sidebarMark] = walk(row, node => node.props?.['data-state'] !== undefined)
   const [preview] = walk(row, node => classes(node).includes('bt-row-preview'))
   assert.equal(sidebarMark?.props?.['data-state'], 'working', 'sidebar avatar must animate working during DM preparation')
-  assert.equal(textOf(preview), 'Preparing tools…', 'sidebar row must show localized Preparing tools line')
+  assert.match(textOf(preview), /^Preparing tools…\d+s$/, 'sidebar row must show localized Preparing tools line with elapsed')
 
   const roster = { bots: [bot], rooms: [], byId: { b1: bot, 'b1-p2': bot }, roomsById: {}, exchangeTurns: {}, mainBotId: null, mainBotIds: [] }
   const commonHooks = {

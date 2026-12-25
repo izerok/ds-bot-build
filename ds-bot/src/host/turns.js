@@ -16,6 +16,7 @@ import { reminderText } from './schedules.js'
 import { usageChunk } from './usage.js'
 import { httpStatusOfError, INPUT_CONTENT_BLOCKED, isOverloadFailure, normalizeFailureCode, providerRetryAfterMsOf, REQUEST_TOO_LARGE, TOOL_HISTORY_INVALID } from './overload.js'
 import { ensureSessionInboxFlushed, markSessionInboxDirty, serviceOf } from './services.js'
+import { argumentSummary, titleFromAssistantText } from './activity-titles.js'
 
 // Failures only the user can fix: a key, a sign-in, a balance. They block the Bot
 // until it is fixed (`bot.blocked`, for the repair card). Temporary overload codes
@@ -1453,7 +1454,7 @@ export function install(rt) {
     const agents = {}
     for (const [id, entry] of live) {
       const agent = entry.turn === undefined ? undefined : rt.agentOf?.(id)
-      if (agent !== undefined) agents[agent.id] = { since: entry.since, ...doingOf(entry) }
+      if (agent !== undefined) agents[agent.id] = { since: entry.since, ...doingOf(entry, id) }
     }
     return agents
   }
@@ -2107,16 +2108,26 @@ export function install(rt) {
     return merged
   }
 
-  const doingOf = (entry, groupSessionId) => {
-    const call = [...(entry.calls?.values() ?? [])].at(-1)
-    const sanitize = value => rt.redactGroupVault?.(groupSessionId, value) ?? value
+  // `sessionId` is the Session the turn runs in; it keys the AI title the
+  // activity panel already names for this call, so the sidebar and the chat
+  // activity bar show the same title without polling the projection. The
+  // title is the Bot's own words (its step text or the call's description);
+  // when it has none, `titleKey`/`summary` ride along internally and the
+  // channel's decorateWorkTitles swaps in the model-written title and strips
+  // them before anything leaves the host (activity-titles.js).
+  const doingOf = (entry, sessionId) => {
+    const [callId, call] = [...(entry.calls?.entries() ?? [])].at(-1) ?? []
+    const group = sessionId !== undefined && rt.groupOwners.has(sessionId)
+    const sanitize = value => rt.redactGroupVault?.(group ? sessionId : undefined, value) ?? value
+    const step = Number.isInteger(entry.stepNo) ? { step: entry.stepNo } : {}
     if (call === undefined) {
-      if (entry.localDoing === undefined) return {}
+      if (entry.localDoing === undefined) return { ...step }
       const { since, ...local } = entry.localDoing
-      return { ...sanitize(local), ...(Number.isFinite(since) ? { toolSince: since } : {}) }
+      const title = titleFromAssistantText(sanitize(local.note))
+      return { ...sanitize(local), ...step, ...(title ? { title } : {}), ...(Number.isFinite(since) ? { toolSince: since } : {}) }
     }
     const toolSince = Number.isFinite(call.since) ? { toolSince: call.since } : {}
-    if (groupSessionId !== undefined && (call.name === 'request_secret' || call.name === VAULT_SHELL_TOOL)) return { tool: call.name, ...toolSince }
+    if (group && (call.name === 'request_secret' || call.name === VAULT_SHELL_TOOL)) return { tool: call.name, ...toolSince, ...step }
     const said = sanitize(entry.step)?.replace(/\s+/g, ' ').trim().slice(0, 160)
     let args
     try { args = JSON.parse(call.args || '{}') } catch { args = {} }
@@ -2127,7 +2138,11 @@ export function install(rt) {
     let site
     try { site = url && new URL(url).host } catch { site = undefined }
     const target = path?.split(/[\\/]/).filter(Boolean).at(-1) ?? first(['query', 'pattern']) ?? site
-    return { tool: call.name, ...toolSince, ...(said ? { said } : {}), ...(note ? { note: note.slice(0, 120) } : {}), ...(target ? { target: target.slice(0, 80) } : {}) }
+    const title = titleFromAssistantText(note) ?? titleFromAssistantText(said)
+    const naming = title === undefined && sessionId !== undefined && callId !== undefined && call.name !== 'request_secret'
+      ? { titleKey: `${sessionId}:${entry.turn}:${callId}`, summary: argumentSummary(call.name, call.args, sanitize) }
+      : {}
+    return { tool: call.name, ...toolSince, ...step, ...(said ? { said } : {}), ...(note ? { note: note.slice(0, 120) } : {}), ...(target ? { target: target.slice(0, 80) } : {}), ...(title ? { title } : {}), ...naming }
   }
 
   const workView = () => {
@@ -2137,7 +2152,7 @@ export function install(rt) {
       const owner = rt.groupOwners.get(id)
       const botId = owner?.botId ?? rt.chatOwners.get(id)
       if (botId === undefined || (owner !== undefined && bots[botId] !== undefined)) continue
-      bots[botId] = { since: entry.since, ...doingOf(entry, owner === undefined ? undefined : id), ...(owner ? { roomId: owner.roomId } : {}) }
+      bots[botId] = { since: entry.since, ...doingOf(entry, id), ...(owner ? { roomId: owner.roomId } : {}) }
     }
     for (const [id] of subagentsByParent) {
       const sub = subagentDoingOf(id)
@@ -3129,6 +3144,10 @@ export function install(rt) {
         }
         break
       }
+      case 'step/start': {
+        if (Number.isInteger(event.data?.step)) entry.stepNo = event.data.step
+        break
+      }
       case 'step/end': {
         // Any step-scoped tool/PTC sub-call that did not emit a matching completion
         // record must never leak into the next step's model phase and block STEER_CUT.
@@ -3154,6 +3173,7 @@ export function install(rt) {
         entry.local = false
         entry.localProgress = undefined
         entry.step = undefined
+        entry.stepNo = undefined
         entry.info = undefined
         entry.toolCount = 0
         entry.toolNames = []
