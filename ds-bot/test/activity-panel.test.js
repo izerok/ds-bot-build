@@ -78,6 +78,45 @@ test('a pending approval outranks the snapshot status and names its group', () =
   assert.equal(JSON.stringify(model.approvals), JSON.stringify([{ id: 'a1', roomId: 'r1', roomName: 'Team', at: 2000 }]))
 })
 
+test('rows group by step with narration as a note and repeats collapsed', () => {
+  const model = activityPanelModel({
+    bot, roster,
+    work: { bots: {}, rooms: {}, approvals: [] },
+    snapshot: {
+      status: 'done', step: 2, startedAt: 1000, finishedAt: 5000,
+      rows: [
+        { seq: 1, kind: 'output', text: '盘点三仓的最新状态。', step: 1 },
+        { seq: 2, kind: 'tool', name: 'present', status: 'done', step: 1, title: '盘点三仓的最新状态', startedAt: 1000, endedAt: 1100 },
+        { seq: 3, kind: 'tool', name: 'present', status: 'done', step: 1, title: '盘点三仓的最新状态', startedAt: 1200, endedAt: 1300 },
+        { seq: 4, kind: 'tool', name: 'bash', status: 'failed', step: 2, title: '在做了', startedAt: 2000, endedAt: 2600 },
+      ],
+    },
+  })
+  assert.equal(model.steps.length, 2)
+  assert.equal(model.steps[0].title, '盘点三仓的最新状态')
+  assert.equal(model.steps[0].note, '盘点三仓的最新状态。')
+  assert.equal(model.steps[0].tools.length, 1)
+  assert.equal(model.steps[0].tools[0].count, 2)
+  assert.equal(model.steps[0].failed, false)
+  // A filler title is not a title: the step falls back to the tool phrase.
+  assert.equal(model.steps[1].title, 'Running shell commands')
+  assert.equal(model.steps[1].tools[0].titled, false)
+  assert.equal(model.steps[1].failed, true)
+})
+
+test('the header phrase ignores a filler latest title', () => {
+  const model = activityPanelModel({
+    bot, roster,
+    work: { bots: { b1: { tool: 'bash', since: 1000 } }, rooms: {}, approvals: [] },
+    snapshot: {
+      status: 'running', step: 2,
+      rows: [{ seq: 1, kind: 'tool', name: 'bash', status: 'running', step: 2, title: '在做了' }],
+    },
+  })
+  assert.equal(model.phrase, 'Running shell commands')
+  assert.equal(model.rows[0].titled, false)
+})
+
 test('group work and waiting cards surface without raw arguments', () => {
   const model = activityPanelModel({
     bot,

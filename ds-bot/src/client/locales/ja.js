@@ -1411,6 +1411,7 @@ export const JA = {
   "Working out a plan": "方針を整理中",
   "Sorting out the details": "詳細を整理中",
   "On it": "対応中",
+  "Showing the view": "ビューを表示中",
   "Busy with it": "作業中",
   "Moving ahead": "進行中",
   "Taking care of it": "処理中",

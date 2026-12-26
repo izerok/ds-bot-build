@@ -12,9 +12,9 @@
 // the naming model; raw arguments, results and reasoning never leave the
 // host, and every title passes vault redaction before it is shown.
 import { BlockAssembler, createUserMessage } from '@deepseek-ai/dsh-llm'
+import { cleanTitleText, titleFromStepText, usableTitleText } from '../shared/activity-title.js'
 import { splitRef } from './text.js'
 
-const TITLE_MAX = 64
 const SUMMARY_MAX = 400
 const CACHE_MAX = 1000
 const BATCH_MAX = 12
@@ -23,24 +23,17 @@ const NAME_TIMEOUT_MS = 20_000
 // Calls whose arguments are withheld everywhere else stay unnamed here too.
 const UNNAMED_TOOLS = new Set(['request_secret'])
 
-const clean = value => String(value ?? '')
-  .replace(/```[\s\S]*?```/g, ' ')
-  .replace(/[#>*_`|]/g, ' ')
-  .replace(/\s+/g, ' ')
-  .trim()
+const clean = cleanTitleText
 
-// The Bot's own sentence, trimmed to a title: first line, first sentence.
+// The Bot's own sentence, trimmed to a title: the most informative usable
+// sentence of its step preface (shared/activity-title.js owns the rules).
 export function titleFromAssistantText(text) {
-  const line = String(text ?? '').split('\n').map(part => part.trim()).find(part => part !== '') ?? ''
-  const sentence = clean(line).split(/(?<=[。！？.!?])\s/)[0] ?? ''
-  const title = sentence.replace(/[。！？.!?：:，,；;、\s]+$/u, '').trim()
-  if (title.length < 4) return undefined
-  return title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX - 1)}…` : title
+  return titleFromStepText(text)
 }
 
 const SUMMARY_FIELDS = [
   'description', 'command', 'cmd', 'path', 'file', 'file_path', 'filename',
-  'query', 'pattern', 'url', 'name', 'title', 'prompt', 'task', 'action',
+  'query', 'pattern', 'url', 'view', 'name', 'title', 'prompt', 'task', 'action',
   'selector', 'text', 'message', 'cwd', 'branch', 'ref', 'id',
 ]
 
@@ -64,8 +57,17 @@ export function argumentSummary(name, args, redact) {
       if (parts.join(' · ').length > SUMMARY_MAX) break
     }
     if (parts.length === 0) {
-      const keys = Object.keys(parsed).slice(0, 8)
-      if (keys.length) parts.push(`fields: ${keys.join(', ')}`)
+      // Tools like `present` carry their payload under keys the field list
+      // does not know; naming from the field names alone ("fields: view")
+      // produced filler titles, so fall back to the first short strings.
+      for (const [key, value] of Object.entries(parsed)) {
+        if (typeof value === 'string' && value.trim().length >= 4) parts.push(`${key}: ${clean(value).slice(0, 120)}`)
+        if (parts.length >= 2 || parts.join(' · ').length > SUMMARY_MAX) break
+      }
+      if (parts.length === 0) {
+        const keys = Object.keys(parsed).slice(0, 8)
+        if (keys.length) parts.push(`fields: ${keys.join(', ')}`)
+      }
     }
   }
   const summary = redact(parts.join(' · ').slice(0, SUMMARY_MAX))
@@ -75,6 +77,7 @@ export function argumentSummary(name, args, redact) {
 export const TITLE_SYSTEM = [
   'You name steps an AI agent is taking, for an activity list a person scans.',
   'For each numbered step, write one short title in the same language as the step description (Chinese steps get Chinese titles), at most 24 characters, saying concretely what this step does — the file, command, search or target involved when named.',
+  'Never answer with filler alone (在做了、好的、处理中、正在处理、On it、Working on it): name the concrete object or action, inferring it from the tool and its fields when the description is only filler.',
   'No trailing punctuation, no quotes, no numbering inside the title.',
   'Reply with exactly one JSON array of strings, one title per step, in order. Nothing else.',
 ].join('\n')
@@ -85,11 +88,10 @@ export function parseTitles(output, count) {
   let parsed
   try { parsed = JSON.parse(match[0]) } catch { return undefined }
   if (!Array.isArray(parsed) || parsed.length !== count) return undefined
-  const titles = parsed.map(value => {
-    const title = clean(value).replace(/[。！？.!?：:，,；;、\s]+$/u, '').trim()
-    return title.length >= 2 ? (title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX - 1)}…` : title) : undefined
-  })
-  return titles.every(title => title !== undefined) ? titles : undefined
+  // Per-title validation (shared/activity-title.js): a filler or degenerate
+  // title becomes a hole the caller retries later, instead of poisoning the
+  // whole batch the old all-or-nothing rule dropped with it.
+  return parsed.map(value => usableTitleText(clean(value)))
 }
 
 // One titler per host process. `requestTitles` is injectable for tests; the
@@ -143,9 +145,10 @@ export function createActivityTitler(rt, requestTitles) {
         const titles = await askModel(batch.map(row => ({ summary: row.summary })))
         if (titles === undefined) throw new Error('naming unavailable')
         batch.forEach((row, index) => {
-          const title = redact(titles[index])
+          const title = titles[index]
+          if (title === undefined) { failedAt.set(row.titleKey, Date.now()); return }
           if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value)
-          cache.set(row.titleKey, title)
+          cache.set(row.titleKey, redact(title))
           failedAt.delete(row.titleKey)
         })
       } catch {

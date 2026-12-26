@@ -122,7 +122,7 @@ test('group activity is scoped to the selected member and pins only the requeste
   assert.equal(result.value.status, 'stopped')
   assert.equal(result.value.startedAt, 101)
   assert.equal(result.value.finishedAt, 107)
-  assert.equal(result.value.recentError, 'A tool call failed.')
+  assert.equal(result.value.recentError, 'A tool call failed at step 1 (read).')
   assert.deepEqual(result.value.rows, [
     { seq: 4, kind: 'tool', name: 'read', step: 1, status: 'failed', startedAt: 104, endedAt: 105 },
     { seq: 6, kind: 'output', step: 1, text: 'Trying again' },
@@ -258,7 +258,7 @@ test('group activity shows that a program sub-call failed without exposing its e
   })
   t.after(stop)
   const { value } = await call('session-page', { groupActivity: { roomId: 'room', botId: 'm1' } })
-  assert.equal(value.recentError, 'A tool call failed.')
+  assert.equal(value.recentError, 'A tool call failed (read).')
   assert.deepEqual(value.rows, [{ seq: 2, kind: 'tool', name: 'read', status: 'failed' }])
 })
 
@@ -279,7 +279,7 @@ test('group activity never shares private archive, memory or tool exception text
   t.after(stop)
   const { value } = await call('session-page', { groupActivity: { roomId: 'room', botId: 'm1' } })
   assert.deepEqual(value.rows.map(({ name, status }) => [name, status]), [['read_own_chat', 'done'], ['bot_recall', 'failed']])
-  assert.equal(value.recentError, 'A tool call failed.')
+  assert.equal(value.recentError, 'A tool call failed (bot_recall).')
   assert.doesNotMatch(JSON.stringify(value), /private archive fixture|personal memory fixture|private exception fixture/)
 })
 

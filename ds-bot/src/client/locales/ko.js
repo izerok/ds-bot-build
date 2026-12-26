@@ -1422,6 +1422,7 @@ export const KO = {
   'Working out a plan': '계획을 세우는 중',
   'Sorting out the details': '세부 사항을 정리하는 중',
   'On it': '작업 중',
+  'Showing the view': '뷰 표시 중',
   'Busy with it': '처리하는 중',
   'Moving ahead': '진행하는 중',
   'Taking care of it': '살펴보는 중',
