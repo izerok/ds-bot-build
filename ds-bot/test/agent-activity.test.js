@@ -156,6 +156,10 @@ test('the sidebar work phrase masks a meta-tool note instead of leaking it', () 
   assert.match(String(workPhrase({ tool: 'cli', note: 'run tests' })), /run tests/)
   // What the Bot said still leads, masked note or not.
   assert.match(String(workPhrase({ tool: 'cli', said: 'Reviewing the diff', note: 'search_tool(x)' })), /Reviewing the diff/)
+  // A filler title or aside is not a name: fall back to the tool phrase.
+  assert.equal(workPhrase({ tool: 'bash', title: '在做了' }), 'Running shell commands')
+  assert.equal(workPhrase({ tool: 'bash', said: '在做了。' }), 'Running shell commands')
+  assert.equal(workPhrase({ tool: 'present' }), 'Showing the view')
 })
 
 // The aggregated action lines of a Turn draw as one collapsed disclosure row:

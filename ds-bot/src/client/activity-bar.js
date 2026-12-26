@@ -6,6 +6,8 @@
 // stay on the existing cards; the full log stays in the drawer tab. Its CSS
 // lives in styles.js SHELL_CSS so the eager JS budget does not carry it.
 import { createElement as h, useEffect, useState } from 'react'
+import { usableTitleText } from '../shared/activity-title.js'
+import { activityStepGroups } from './activity-groups.js'
 import { call } from './api.js'
 import { Elapsed, workPhrase } from './cells.js'
 import { ChevronDownIcon } from './icons.js'
@@ -16,19 +18,28 @@ export function activityBarModel({ doing = null, approvals = [], snapshot = null
   const waiting = approvals.length > 0
   if (!doing && !waiting) return null
   const step = doing?.step ?? snapshot?.step
+  const rows = (snapshot?.rows ?? []).map(row => {
+    const titled = row.kind === 'tool' ? usableTitleText(row.title) : undefined
+    return {
+      seq: row.seq,
+      kind: row.kind,
+      label: row.kind === 'tool' ? (titled ?? workPhrase({ tool: row.name })) : null,
+      titled: titled !== undefined,
+      name: row.name,
+      status: row.status,
+      step: row.step,
+      durationMs: Number.isFinite(row.startedAt) && Number.isFinite(row.endedAt) ? Math.max(0, row.endedAt - row.startedAt) : null,
+      text: row.kind === 'output' ? row.text : null,
+    }
+  })
   return {
     waiting,
     title: doing ? workPhrase(doing) : t('Waiting for your approval'),
     step: Number.isInteger(step) ? step : null,
     since: waiting ? Math.min(...approvals.map(entry => entry.at ?? Infinity)) : doing?.since,
-    rows: (snapshot?.rows ?? []).filter(row => row.kind === 'tool').slice(-3).reverse().map(row => ({
-      seq: row.seq,
-      label: row.title ?? workPhrase({ tool: row.name }),
-      name: row.name,
-      status: row.status,
-      step: row.step,
-      durationMs: Number.isFinite(row.startedAt) && Number.isFinite(row.endedAt) ? Math.max(0, row.endedAt - row.startedAt) : null,
-    })),
+    // The last three steps (not tool rows): a step narrating itself before
+    // each call used to fill the panel with three copies of one step.
+    steps: activityStepGroups(rows).slice(-3).reverse(),
   }
 }
 

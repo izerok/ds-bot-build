@@ -1,4 +1,6 @@
 import { createElement as h, useEffect, useState } from 'react'
+import { usableTitleText } from '../shared/activity-title.js'
+import { ActivityStepGroup, activityStepGroups } from './activity-groups.js'
 import { call } from './api.js'
 import { Elapsed } from './cells.js'
 import { t } from './i18n.js'
@@ -12,7 +14,6 @@ const STATUS = {
   input: 'Waiting for your answer', waiting: 'Waiting', blocked: 'Blocked',
   done: 'Done', stopped: 'Stopped', failed: 'Failed', ended: 'Ended',
 }
-const TOOL_STATUS = { running: 'Running', done: 'Done', failed: 'Failed', ended: 'Ended' }
 const LIVE = new Set(['starting', 'running', 'approval', 'input', 'waiting', 'blocked'])
 
 function ActivitySection({ title, text }) {
@@ -59,6 +60,21 @@ export function GroupActivityDialog({ selection, room, bot, actions, useWork, us
     ? entry.approvals.filter(item => snapshot.approvalIds.includes(item.id)).map(item => ({ ...item, alwaysAllow: undefined }))
     : []
   const rows = snapshot?.rows ?? []
+  const steps = activityStepGroups(rows.map(row => {
+    const titled = row.kind === 'tool' ? usableTitleText(row.title) : undefined
+    return {
+      seq: row.seq,
+      kind: row.kind,
+      label: row.kind === 'tool' ? (titled ?? row.name ?? null) : null,
+      titled: titled !== undefined,
+      name: row.name,
+      status: row.status ?? null,
+      step: Number.isInteger(row.step) ? row.step : null,
+      durationMs: Number.isFinite(row.startedAt) && Number.isFinite(row.endedAt)
+        ? Math.max(0, row.endedAt - row.startedAt) : null,
+      text: row.kind === 'output' ? row.text : null,
+    }
+  }))
   const started = snapshot?.startedAt
   const finished = snapshot?.finishedAt
   return h(Dialog, {
@@ -85,13 +101,7 @@ export function GroupActivityDialog({ selection, room, bot, actions, useWork, us
     snapshot ? h('section', null,
       h('h3', null, Number.isInteger(snapshot.step) ? t('Execution · Step {step}', { step: snapshot.step }) : t('Execution')),
       snapshot.truncated ? h('p', null, t('Showing recent activity only.')) : null,
-      rows.length ? h('ol', { className: 'bt-group-activity-log' }, rows.map(row => h('li', { key: row.seq },
-        h('div', { className: 'bt-group-activity-row' },
-          h('strong', null, row.kind === 'tool' ? (row.title || row.name || t('Tool call')) : t('Bot output')),
-          row.kind === 'tool' && row.title && row.name ? h('span', null, row.name) : null,
-          row.status ? h('span', null, t(TOOL_STATUS[row.status] ?? row.status)) : null,
-          Number.isInteger(row.step) ? h('span', null, t('Step {step}', { step: row.step })) : null),
-        row.text ? h('p', null, row.text) : null)))
+      steps.length ? h('ol', { className: 'bt-activity-steps' }, steps.map(group => h(ActivityStepGroup, { key: group.key, group })))
         : h('p', null, t('No execution steps recorded yet.'))) : null))
 }
 

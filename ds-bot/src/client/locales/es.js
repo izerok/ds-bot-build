@@ -1422,6 +1422,7 @@ export const ES = {
   'Working out a plan': 'Elaborando un plan',
   'Sorting out the details': 'Afinando los detalles',
   'On it': 'En ello',
+  'Showing the view': 'Mostrando la vista',
   'Busy with it': 'Ocupado en ello',
   'Moving ahead': 'Avanzando',
   'Taking care of it': 'Encargándose de ello',

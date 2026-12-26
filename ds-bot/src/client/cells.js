@@ -2,6 +2,7 @@ import { createElement as h, Fragment, useCallback, useEffect, useLayoutEffect, 
 import { createPortal } from 'react-dom'
 import { MarkdownText, writeClipboard } from './dsh-primitives.js'
 import { inkText } from '../shared/inks.js'
+import { usableTitleText } from '../shared/activity-title.js'
 import { linkMentions, normalizeFileLinks, mentionTarget, dayLabel, contentText, stripHeader, stripToolCallTags, isHiddenTurn, isRelayContext, relaysBefore, relayPart, commRunOf, toolName, toolArgs, reminderPrompts, isScheduleChangeText, elapsedLabel, clockLabel } from './text.js'
 import { messageAnchor, sessionEventMessageId } from './message-jump.js'
 import { SmileIcon, ReplyIcon, DotsIcon, CheckIcon, DownloadIcon, CopyIcon, EyeIcon, HideIcon, StopIcon, VolumeIcon } from './icons.js'
@@ -1982,6 +1983,7 @@ const TOOL_PHRASES = [
   [/grep|glob|list_dir|^ls$|find|search/i, 'Looking through files'],
   [/write|edit|patch|apply|replace/i, 'Writing changes'],
   [/image|photo|draw/i, 'Working on an image'],
+  [/^present(_view)?$|^show_view$/, 'Showing the view'],
 ]
 const GROUP_PHRASES = { create_group: 'Creating a group', update_group: 'Updating the group', delete_group: 'Deleting the group', post_to_group: 'Posting in the group' }
 function toolActivity(name, arg, findBot, self) {
@@ -2070,11 +2072,12 @@ export function workPhrase(doing) {
   const { tool, said, note, target, switching, folder, title } = typeof doing === 'string' ? { tool: doing } : doing ?? {}
   // The step's AI-written title (the Bot's own words, else host-named) is the
   // name everywhere; the phrase table below is only the placeholder while a
-  // title is still being written.
-  if (typeof title === 'string' && title.trim() !== '') return title.replace(/[\s.。…]+$/u, '')
+  // title is still being written. A filler title ("在做了") is no title.
+  const usable = usableTitleText(title)
+  if (usable !== undefined) return usable
   if (switching) return folder === true ? t('Switching working folder') : t('Moving to a fresh conversation')
   const safeNote = typeof note === 'string' && metaToolTextName(note.trim()) !== undefined ? undefined : note
-  const own = (said || safeNote)?.replace(/[\s.。…]+$/u, '')
+  const own = usableTitleText(said || safeNote)
   if (own) return own
   if (!tool) return t('Thinking about it')
   const label = toolActivity(tool, () => undefined, () => undefined)?.label ?? t('On it')

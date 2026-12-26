@@ -93,7 +93,13 @@ function activityTrace(events, turn, redact, sessionId) {
       if (!calls.has(id)) rows.push(row)
       const error = message.error ?? data.error
       row.status = message.isError || data.isError || data.ok === false || error != null ? 'failed' : 'done'
-      if (row.status === 'failed') recentError = 'A tool call failed.'
+      if (row.status === 'failed') {
+        // Name the failing step so the panel's recent-error line points at
+        // the row instead of a bare "a tool failed" with no location.
+        const where = Number.isInteger(row.step) ? ` at step ${row.step}` : ''
+        const tool = row.name ? ` (${row.name})` : ''
+        recentError = `A tool call failed${where}${tool}.`
+      }
       if (time !== undefined && row.seq !== seq) row.endedAt = time
     } else if (type === 'assistant/message') {
       const text = assistantPreview(data.message?.content, redact)

@@ -1505,6 +1505,7 @@ export const ZH = {
   'Waiting on subagent · {role}': '等待子 Agent · {role}',
   'Waiting on {count} subagents': '等待 {count} 个子 Agent',
   'Opening a file': '打开文件',
+  'Showing the view': '正在展示视图',
   'Looking through files': '查找文件',
   'Writing changes': '写入修改',
   'Working on an image': '处理图片',

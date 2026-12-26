@@ -10,7 +10,9 @@
 // only the fallback while a title is still being written or naming is
 // unavailable. Read-only by design; stopping and approving stay on the
 // existing cards.
-import { createElement as h, useEffect, useState } from 'react'
+import { createElement as h, useEffect, useRef, useState } from 'react'
+import { usableTitleText } from '../shared/activity-title.js'
+import { ActivityStepGroup, activityStepGroups } from './activity-groups.js'
 import { call } from './api.js'
 import { Elapsed, workPhrase } from './cells.js'
 import { t } from './i18n.js'
@@ -23,7 +25,6 @@ const STATUS = {
   approval: 'Waiting for your approval', done: 'Done', stopped: 'Stopped',
   failed: 'Failed', ended: 'Ended',
 }
-const TOOL_STATUS = { running: 'Running', done: 'Done', failed: 'Failed', ended: 'Ended' }
 const LIVE = new Set(['running', 'input', 'approval'])
 
 // Pure model so the panel's reading of work state is testable without React.
@@ -35,25 +36,30 @@ export function activityPanelModel({ bot, roster = {}, work = {}, snapshot = nul
   const groups = botGroupWork(bot.id, work, roster)
   const status = approvals.length > 0 ? 'approval'
     : snapshot?.status ?? (dmDoing ? 'running' : 'idle')
-  const latestTitle = (snapshot?.rows ?? []).findLast(row => row.kind === 'tool' && typeof row.title === 'string')?.title
-  return {
-    status,
-    live: LIVE.has(status) || dmDoing !== undefined,
-    phrase: dmDoing ? (latestTitle ?? workPhrase(dmDoing)) : null,
-    since: dmDoing?.since ?? snapshot?.startedAt,
-    step: Number.isInteger(snapshot?.step) ? snapshot.step : null,
-    rows: (snapshot?.rows ?? []).map(row => ({
+  const latestTitle = (snapshot?.rows ?? []).findLast(row => row.kind === 'tool' && usableTitleText(row.title) !== undefined)?.title
+  const rows = (snapshot?.rows ?? []).map(row => {
+    const titled = row.kind === 'tool' ? usableTitleText(row.title) : undefined
+    return {
       seq: row.seq,
       kind: row.kind,
-      label: row.kind === 'tool' ? (row.title ?? workPhrase({ tool: row.name })) : null,
-      titled: row.kind === 'tool' && typeof row.title === 'string',
+      label: row.kind === 'tool' ? (titled ?? workPhrase({ tool: row.name })) : null,
+      titled: titled !== undefined,
       name: row.kind === 'tool' ? row.name : null,
       status: row.status ?? null,
       durationMs: Number.isFinite(row.startedAt) && Number.isFinite(row.endedAt)
         ? Math.max(0, row.endedAt - row.startedAt) : null,
       step: Number.isInteger(row.step) ? row.step : null,
       text: row.kind === 'output' ? row.text : null,
-    })),
+    }
+  })
+  return {
+    status,
+    live: LIVE.has(status) || dmDoing !== undefined,
+    phrase: dmDoing ? (usableTitleText(latestTitle) ?? workPhrase(dmDoing)) : null,
+    since: dmDoing?.since ?? snapshot?.startedAt,
+    step: Number.isInteger(snapshot?.step) ? snapshot.step : null,
+    rows,
+    steps: activityStepGroups(rows),
     truncated: snapshot?.truncated === true,
     recentError: snapshot?.recentError ?? null,
     startedAt: snapshot?.startedAt,
@@ -80,6 +86,8 @@ function Section({ title, children }) {
 export function ActivityPanel({ bot, roster, useWork }) {
   const [snapshot, setSnapshot] = useState(null)
   const [error, setError] = useState(null)
+  const listRef = useRef(null)
+  const seenSteps = useRef(0)
   const work = useWork(value => value)
   useEffect(() => {
     const controller = new AbortController()
@@ -103,6 +111,13 @@ export function ActivityPanel({ bot, roster, useWork }) {
     return () => { controller.abort(); clearTimeout(timer) }
   }, [bot.id])
   const model = activityPanelModel({ bot, roster, work, snapshot })
+  // New steps land at the bottom of a chronological list; keep the newest
+  // one visible instead of leaving the reader at the turn's first step.
+  useEffect(() => {
+    if (model.steps.length === 0 || model.steps.length === seenSteps.current) return
+    seenSteps.current = model.steps.length
+    listRef.current?.lastElementChild?.scrollIntoView({ block: 'nearest' })
+  }, [model.steps])
   const waiting = model.approvals.length > 0 || model.waitingQuestion || model.waitingCard
   return h('div', { className: 'bt-activity-panel' },
     h('div', { className: 'bt-activity-panel-state' },
@@ -130,15 +145,7 @@ export function ActivityPanel({ bot, roster, useWork }) {
     },
       model.truncated ? h('p', { className: 'bt-note' }, t('Showing recent activity only.')) : null,
       model.recentError ? h('p', { className: 'bt-activity-panel-error' }, t('Recent error')) : null,
-      model.rows.length ? h('ol', { className: 'bt-activity-panel-log' }, model.rows.map(row => h('li', { key: row.seq },
-        h('div', { className: 'bt-activity-panel-title' },
-          row.kind === 'tool' ? row.label : t('Bot output')),
-        row.kind === 'tool' ? h('div', { className: 'bt-activity-panel-meta' },
-          row.name ? h('span', { className: 'bt-activity-panel-tool' }, row.name) : null,
-          row.status ? h('span', null, t(TOOL_STATUS[row.status] ?? row.status)) : null,
-          row.step !== null ? h('span', null, t('Step {step}', { step: row.step })) : null,
-          row.durationMs !== null ? h('span', null, elapsedLabel(row.durationMs)) : null) : null,
-        row.text ? h('p', null, row.text) : null)))
+      model.steps.length ? h('ol', { className: 'bt-activity-steps', ref: listRef }, model.steps.map(group => h(ActivityStepGroup, { key: group.key, group })))
         : h('p', { className: 'bt-note' }, snapshot ? t('No execution steps recorded yet.') : t('Loading…'))),
     model.groups.length ? h(Section, { title: t('Also at work in groups') },
       h('ul', { className: 'bt-activity-panel-list' }, model.groups.map(group => h('li', { key: group.roomId },
@@ -161,4 +168,15 @@ export const ACTIVITY_PANEL_CSS = `
 .bt-activity-panel-title{font-weight:600;color:var(--bt-ink)}
 .bt-activity-panel-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;color:var(--bt-ink-2);font-size:12px}
 .bt-activity-panel-tool{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.bt-activity-steps{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+.bt-activity-step{padding:8px 12px;border:1px solid var(--bt-line-2);border-radius:12px}
+.bt-activity-step-failed{border-color:color-mix(in srgb,var(--bt-danger) 45%,transparent)}
+.bt-activity-step-title{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--bt-ink)}
+.bt-activity-step-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--bt-accent)}
+.bt-activity-step-failed-label{color:var(--bt-danger);font-size:12px;font-weight:600}
+.bt-activity-step-meta{margin-top:2px;color:var(--bt-ink-2);font-size:12px;font-variant-numeric:tabular-nums}
+.bt-activity-step-note{margin:4px 0 0;color:var(--bt-ink-2);white-space:pre-wrap;max-height:144px;overflow:auto}
+.bt-activity-step-tools{display:grid;gap:2px;list-style:none;margin:6px 0 0;padding:0;color:var(--bt-ink-2);font-size:12px}
+.bt-activity-step-tools li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bt-activity-step-tool-label{color:var(--bt-ink)}
 `

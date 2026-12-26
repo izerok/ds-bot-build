@@ -44,6 +44,11 @@ test('untitled step falls back to the phrase only as a placeholder', () => {
   assert.equal(model.title, 'Running shell commands')
 })
 
+test('present steps get their own phrase instead of the generic one', () => {
+  const model = activityBarModel({ doing: { tool: 'present', since: 1000 }, approvals: [] })
+  assert.equal(model.title, 'Showing the view')
+})
+
 test('waiting approval keeps the step title and the longest wait', () => {
   const model = activityBarModel({
     doing: { tool: 'exec', title: '重启生产环境的网关服务', step: 4, since: 1000 },
@@ -54,21 +59,22 @@ test('waiting approval keeps the step title and the longest wait', () => {
   assert.equal(model.since, 3000)
 })
 
-test('expanded rows are the last three tool steps, newest first', () => {
+test('expanded rows are the last three steps, newest first', () => {
   const model = activityBarModel({
-    doing: { tool: 'exec', title: '当前步', step: 7, since: 1000 },
+    doing: { tool: 'exec', title: '当前步核对发票金额', step: 7, since: 1000 },
     approvals: [],
     snapshot: {
       step: 7,
       rows: [
-        { seq: 1, kind: 'tool', name: 'read', status: 'done', step: 4, title: '第一步', startedAt: 0, endedAt: 1000 },
+        { seq: 1, kind: 'tool', name: 'read', status: 'done', step: 4, title: '第一步收集报价单', startedAt: 0, endedAt: 1000 },
         { seq: 2, kind: 'output', text: '说明', step: 5 },
-        { seq: 3, kind: 'tool', name: 'exec', status: 'done', step: 5, title: '第二步', startedAt: 0, endedAt: 2000 },
-        { seq: 4, kind: 'tool', name: 'read', status: 'done', step: 6, title: '第三步', startedAt: 0, endedAt: 3000 },
-        { seq: 5, kind: 'tool', name: 'exec', status: 'running', step: 7, title: '当前步' },
+        { seq: 3, kind: 'tool', name: 'exec', status: 'done', step: 5, title: '第二步比价差异', startedAt: 0, endedAt: 2000 },
+        { seq: 4, kind: 'tool', name: 'read', status: 'done', step: 6, title: '第三步汇总结论', startedAt: 0, endedAt: 3000 },
+        { seq: 5, kind: 'tool', name: 'exec', status: 'running', step: 7, title: '当前步核对发票金额' },
       ],
     },
   })
-  assert.deepEqual(model.rows.map(row => row.label), ['当前步', '第三步', '第二步'])
-  assert.equal(model.rows[1].durationMs, 3000)
+  assert.equal(JSON.stringify(model.steps.map(group => group.title)), JSON.stringify(['当前步核对发票金额', '第三步汇总结论', '第二步比价差异']))
+  assert.equal(model.steps[1].durationMs, 3000)
+  assert.equal(model.steps[2].note, '说明')
 })

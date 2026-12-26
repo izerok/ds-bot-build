@@ -1411,6 +1411,7 @@ export const FR = {
   "Working out a plan": "Élaboration d’un plan",
   "Sorting out the details": "Mise au point des détails",
   "On it": "Je m’en occupe",
+  "Showing the view": "Affichage de la vue",
   "Busy with it": "En cours de traitement",
   "Moving ahead": "Ça avance",
   "Taking care of it": "Prise en charge en cours",

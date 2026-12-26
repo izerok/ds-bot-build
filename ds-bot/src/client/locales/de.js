@@ -1422,6 +1422,7 @@ export const DE = {
   'Working out a plan': 'Arbeitet einen Plan aus',
   'Sorting out the details': 'Klärt die Details',
   'On it': 'Ist dran',
+  'Showing the view': 'Ansicht wird gezeigt',
   'Busy with it': 'In Bearbeitung',
   'Moving ahead': 'Kommt voran',
   'Taking care of it': 'Kümmert sich darum',
