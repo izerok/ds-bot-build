@@ -106,7 +106,7 @@ export function answerSender(rt, id, source, text, long, options = {}) {
   const workBeforeClose = typeof source.exchangeId === 'string' && Object.hasOwn(rt.state?.works ?? {}, source.exchangeId) ? rt.state.works[source.exchangeId] : undefined
   const workRef = source.workRef ?? workBeforeClose?.ref ?? rt.workRefOf?.(source.exchangeId)
   const workWorked = workBeforeClose?.worked === true || options.worked === true
-  const replyImOrigin = rt.workImOrigin?.(source.exchangeId)
+  const replyImOrigin = rt.imReplyOrigin?.(source.exchangeId) ?? rt.workImOrigin?.(source.exchangeId)
   if (replyImOrigin !== undefined) rt.rememberImReplyOrigin?.(source.exchangeId, replyImOrigin)
   const work = rt.closeWork?.(source.exchangeId, name, text, {
     ...(workWorked ? { worked: true } : {}),
@@ -3728,9 +3728,9 @@ export function install(rt) {
     const childMessage = typeof childEntry === 'string' ? childEntry : (childEntry?.message ?? '')
     const childTool = typeof childEntry === 'string' ? '' : (childEntry?.tool ?? '')
     const raw = rawContentText(content).trim().replace(/^error:\s*/i, '')
-    // Support both legacy `@deepseek-ai/dsh-tool-executor-ptc`:
+    // Support both `@deepseek-ai/dsh-tool-registry-ptc` (and legacy `dsh-tool-executor-ptc`):
     //   `code run failed (<kind>): <failureText>[\nCaptured output:...][\nFile sandbox:...]`
-    // and v0.5.0 `CodeModeExecutor`:
+    // and `CodeModeRegistry`:
     //   `[<printed blocks>\n\n][Script failed · ...]\n\nError: <failureText>`
     let failure
     let isCodeModeV3 = false
@@ -4407,7 +4407,7 @@ export function install(rt) {
       // User-driven refusals, aborts and the host's own recovery envelopes are
       // neutral for the error streak: they neither count as failures nor reset it.
       const nonRunaway = isError && isNonRunawayToolError(event.data?.error)
-      // The real dsh-tool-executor-ptc rethrows a child's refusal into the script,
+      // The real dsh-tool-registry-ptc rethrows a child's refusal into the script,
       // so the parent `run_code` then fails with a generic CODE_RUN_FAILED. Track
       // per-parent child outcomes so the outer result can tell a failure the user
       // caused from one the program caused (#3003).
@@ -4875,6 +4875,7 @@ export function install(rt) {
         ...(source.exchangeId ? { exchangeId: source.exchangeId } : {}),
         ...(source.eventId ? { eventId: source.eventId } : {}),
         ...(source.watchId ? { watchId: source.watchId } : {}),
+        ...(Number.isInteger(event.seq) ? { eventSeq: event.seq, eventSession: id } : {}),
         ...(source.sourceKind ? { sourceKind: source.sourceKind } : {}),
         ...(source.sourceName ? { sourceName: source.sourceName } : {}),
         ...(source.trust ? { trust: source.trust } : {}),
@@ -5167,7 +5168,10 @@ export function install(rt) {
     if (source?.kind === SOURCE_KIND) {
       routeSourceKindUserMessage(id, entry, event, source, opened)
     } else if (source?.kind === 'schedule' && rt.roomOf(id)) {
-      queueRoomMessage(rt.roomOf(id).id, { text: reminderText(textOf(event.data.content)) })
+      queueRoomMessage(rt.roomOf(id).id, {
+        text: reminderText(textOf(event.data.content)),
+        ...(Number.isInteger(event.seq) ? { eventSeq: event.seq, eventSession: id } : {}),
+      })
     } else if (source?.kind === REFERENCE_KIND && rt.roomOf(id)) {
       attachReference(roomInbox.get(rt.roomOf(id).id), source, textOf(event.data.content))
     } else if (source?.kind === 'subagent-settled') {
@@ -6248,7 +6252,7 @@ export function install(rt) {
         rawResultValue: result?.value,
         content: result?.content,
         isError: result?.isError === true,
-        parentCallId: exec?.parent,
+        parentCallId: typeof exec?.parent === 'string' ? exec.parent : undefined,
         rootCallId: exec?.rootCallId,
       })
       return
