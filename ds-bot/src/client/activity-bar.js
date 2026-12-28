@@ -6,7 +6,6 @@
 // stay on the existing cards; the full log stays in the drawer tab. Its CSS
 // lives in styles.js SHELL_CSS so the eager JS budget does not carry it.
 import { createElement as h, useEffect, useState } from 'react'
-import { call } from './api.js'
 import { Elapsed, workPhrase } from './cells.js'
 import { ChevronDownIcon } from './icons.js'
 import { t } from './i18n.js'
@@ -21,14 +20,8 @@ export function activityBarModel({ doing = null, approvals = [], snapshot = null
     title: doing ? workPhrase(doing) : t('Waiting for your approval'),
     step: Number.isInteger(step) ? step : null,
     since: waiting ? Math.min(...approvals.map(entry => entry.at ?? Infinity)) : doing?.since,
-    rows: (snapshot?.rows ?? []).filter(row => row.kind === 'tool').slice(-3).reverse().map(row => ({
-      seq: row.seq,
-      label: row.title ?? workPhrase({ tool: row.name }),
-      name: row.name,
-      status: row.status,
-      step: row.step,
-      durationMs: Number.isFinite(row.startedAt) && Number.isFinite(row.endedAt) ? Math.max(0, row.endedAt - row.startedAt) : null,
-    })),
+    // Row shaping lives in the lazy panel (eager JS budget).
+    snapshot,
   }
 }
 
@@ -44,20 +37,6 @@ export function ActivityBar({ bot, sessionId, useWork, actions }) {
     approvals: (work.approvals ?? []).filter(entry => entry.botId === bot.id && !entry.roomId),
   })) ?? '{"doing":null,"approvals":[]}'
   useEffect(() => { setOpen(false); setSnapshot(null) }, [bot.id])
-  useEffect(() => {
-    if (!open) return undefined
-    const controller = new AbortController()
-    let timer
-    const load = async () => {
-      try {
-        const next = await call('session-page', { botActivity: { botId: bot.id } }, controller.signal)
-        if (!controller.signal.aborted) setSnapshot(next)
-      } catch { /* the bar keeps the work-state title; the drawer tab reports errors */ }
-      if (!controller.signal.aborted) timer = setTimeout(load, document.hidden ? 8000 : 1500)
-    }
-    void load()
-    return () => { controller.abort(); clearTimeout(timer) }
-  }, [open, bot.id])
   const model = activityBarModel({ ...JSON.parse(raw), snapshot })
   if (!model) return null
   const meta = [
@@ -74,5 +53,5 @@ export function ActivityBar({ bot, sessionId, useWork, actions }) {
     model.waiting ? h('span', { className: 'bt-wait-badge' }, t('Awaiting your approval')) : null,
     h('span', { className: 'bt-activity-bar-meta' }, meta.flatMap((part, i) => i ? [' · ', part] : [part])),
     h('span', { className: `bt-activity-bar-chev${open ? ' bt-activity-bar-chev-open' : ''}`, 'aria-hidden': true }, h(ChevronDownIcon))),
-    open && Panel ? h(Panel, { model, sessionId, actions, onClose: () => setOpen(false) }) : null)
+    open && Panel ? h(Panel, { model, sessionId, actions, workPhrase, botId: bot.id, onSnapshot: setSnapshot, onClose: () => setOpen(false) }) : null)
 }

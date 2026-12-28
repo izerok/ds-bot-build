@@ -142,8 +142,7 @@ const BotRow = memo(function BotRow({ bot, roster, actions, useSessions, useBotC
   // The own-chat work entry carries the current step's AI title and turn start,
   // so the row names what the Bot is doing without opening the drawer.
   const dmWorkRaw = useReadPrep(work => JSON.stringify(work.bots?.[id] ?? null))
-  const dmWork = useMemo(() => JSON.parse(dmWorkRaw), [dmWorkRaw])
-  const dmDoingEntry = dmWork && dmWork.roomId === undefined ? dmWork : null
+  const dmDoingEntry = useMemo(() => { const w = JSON.parse(dmWorkRaw); return w?.roomId === undefined ? w : null }, [dmWorkRaw])
   // Work in a group runs in a Session of its own, so the Bot's chat stays idle meanwhile.
   const groups = useGroupWork(useWork, rooms => Object.entries(rooms).flatMap(([roomId, entries]) => entries.filter(entry => entry.botId === id).map(entry => ({ roomId, ...doingOf(entry) }))))
   const away = !activeRun && groups.length > 0
@@ -168,7 +167,7 @@ const BotRow = memo(function BotRow({ bot, roster, actions, useSessions, useBotC
     : (dmDoingEntry ?? dmDoing ?? 'working')
   const runningSince = dmDoingEntry?.since
   const runningLine = activeRun && !asks.blocking ? doingLine(runningDoing) : null
-  const approvalWait = asks.blocking !== undefined && ['approval', 'computer', 'secret', 'connector', 'mail', 'learning'].includes(asks.blocking.kind)
+  const approvalWait = asks.blocking !== undefined && /^(approval|computer|secret|connector|mail|learning)$/.test(asks.blocking.kind)
   const waitTitle = dmDoingEntry?.title ?? (dmDoingEntry ? workPhrase(dmDoingEntry) : null)
   const awayLine = away ? awayText(roster, groups[0], groups.length - 1) : ''
   const useReadWaits = useWork ?? useNullJson

@@ -2259,7 +2259,7 @@ export function workPhrase(doing) {
   // The step's AI-written title (the Bot's own words, else host-named) is the
   // name everywhere; the phrase table below is only the placeholder while a
   // title is still being written.
-  if (typeof title === 'string' && title.trim() !== '') return title.replace(/[\s.。…]+$/u, '')
+  if (typeof title == 'string' && title.trim()) return title.replace(/[\s.。…]+$/u, '')
   if (switching) return folder === true ? t('Switching working folder') : t('Moving to a fresh conversation')
   const safeNote = typeof note === 'string' && metaToolTextName(note.trim()) !== undefined ? undefined : note
   const own = (said || safeNote)?.replace(/[\s.。…]+$/u, '')

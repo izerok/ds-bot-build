@@ -54,7 +54,21 @@ test('waiting approval keeps the step title and the longest wait', () => {
   assert.equal(model.since, 3000)
 })
 
-test('expanded rows are the last three tool steps, newest first', () => {
+test('expanded rows are the last three tool steps, newest first', async () => {
+  // Row shaping lives in the lazy panel (eager JS budget); bundle it the same way.
+  const panelBundle = await build({
+    entryPoints: [fileURLToPath(new URL('../src/client/activity-bar-panel.js', import.meta.url))],
+    bundle: true, format: 'cjs', platform: 'node', write: false,
+    external: ['react', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives'],
+  })
+  const panelModule = { exports: {} }
+  runInNewContext(panelBundle.outputFiles[0].text, {
+    module: panelModule, exports: panelModule.exports, setTimeout, clearTimeout,
+    require: (name) => {
+      if (name === 'react') return { createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }) }
+      throw new Error(`no platform module ${name}`)
+    },
+  })
   const model = activityBarModel({
     doing: { tool: 'exec', title: '当前步', step: 7, since: 1000 },
     approvals: [],
@@ -69,6 +83,7 @@ test('expanded rows are the last three tool steps, newest first', () => {
       ],
     },
   })
-  assert.deepEqual(model.rows.map(row => row.label), ['当前步', '第三步', '第二步'])
-  assert.equal(model.rows[1].durationMs, 3000)
+  const rows = panelModule.exports.activityBarRows(model.snapshot, doing => doing.tool)
+  assert.deepEqual(rows.map(row => row.label), ['当前步', '第三步', '第二步'])
+  assert.equal(rows[1].durationMs, 3000)
 })

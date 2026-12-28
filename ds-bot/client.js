@@ -29914,6 +29914,161 @@ var init_diagnostics = __esm({
   }
 });
 
+// src/client/rpc-error.js
+function isAbortError(error) {
+  return Boolean(error && error.name === "AbortError");
+}
+function isTransportFailure(error) {
+  if (!error || isAbortError(error)) return false;
+  if (error.transport === true) return true;
+  const code = typeof error.code === "string" ? error.code : "";
+  return TRANSPORT_ERROR_CODES.has(code) || SERVER_HTTP_ERROR_CODE.test(code);
+}
+function deliveryPhaseOf(error) {
+  if (isAbortError(error)) return DELIVERY_PHASE.NOT_DELIVERED;
+  if (error?.phase === DELIVERY_PHASE.NOT_DELIVERED || error?.phase === DELIVERY_PHASE.DELIVERED_UNKNOWN) {
+    return error.phase;
+  }
+  if (error?.code === "bot/unavailable" || error?.code === "bot/internal") return DELIVERY_PHASE.DELIVERED_UNKNOWN;
+  if (isTransportFailure(error)) return DELIVERY_PHASE.DELIVERED_UNKNOWN;
+  return DELIVERY_PHASE.NOT_DELIVERED;
+}
+function classifyRpcFailure(error) {
+  if (isAbortError(error)) {
+    return { code: null, transport: false, phase: DELIVERY_PHASE.NOT_DELIVERED, aborted: true };
+  }
+  const code = typeof error?.code === "string" && error.code !== "" ? error.code : null;
+  const transport = isTransportFailure(error);
+  const phase = deliveryPhaseOf(error);
+  return { code, transport, phase };
+}
+var DELIVERY_PHASE, TRANSPORT_ERROR_CODES, SERVER_HTTP_ERROR_CODE;
+var init_rpc_error = __esm({
+  "src/client/rpc-error.js"() {
+    DELIVERY_PHASE = Object.freeze({
+      NOT_DELIVERED: "not-delivered",
+      DELIVERED_UNKNOWN: "delivered-unknown"
+    });
+    TRANSPORT_ERROR_CODES = /* @__PURE__ */ new Set([
+      "NETWORK",
+      "HTTP_408",
+      "HTTP_500",
+      "HTTP_502",
+      "HTTP_503",
+      "HTTP_504",
+      "gateway/internal",
+      "gateway/timeout",
+      "gateway/unavailable",
+      "bot/network"
+    ]);
+    SERVER_HTTP_ERROR_CODE = /^HTTP_5\d\d$/;
+  }
+});
+
+// src/client/api.js
+function callKeepalive(endpoint, payload) {
+  try {
+    if (typeof fetch !== "function") return;
+    void fetch(ROUTE, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ endpoint, payload: payload ?? null }),
+      keepalive: true
+    }).catch(() => {
+    });
+  } catch {
+  }
+}
+var ROUTE, REFUSALS, GATEWAY_TRANSPORT_CODES, call;
+var init_api = __esm({
+  "src/client/api.js"() {
+    init_i18n();
+    init_diagnostics();
+    init_rpc_error();
+    ROUTE = "api/bot";
+    REFUSALS = /* @__PURE__ */ new Set([
+      "bot/refused",
+      "bot/invalid",
+      "bot/read-only",
+      "bot/not-found",
+      "bot/stale",
+      "bot/browser-off",
+      "bot/forbidden",
+      "bot/session-corrupt"
+    ]);
+    GATEWAY_TRANSPORT_CODES = /* @__PURE__ */ new Set(["gateway/internal", "gateway/timeout", "gateway/unavailable"]);
+    call = async (endpoint, payload, signal) => {
+      const offlineBeforeSend = typeof navigator !== "undefined" && navigator.onLine === false;
+      let response;
+      try {
+        response = await fetch(ROUTE, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ endpoint, payload: payload ?? null }),
+          signal
+        });
+      } catch (error) {
+        if (error?.name === "AbortError") throw error;
+        const phase = offlineBeforeSend ? DELIVERY_PHASE.NOT_DELIVERED : DELIVERY_PHASE.DELIVERED_UNKNOWN;
+        noteClientError(endpoint, Object.assign(new Error(`network error: ${error?.message ?? error}`), { code: "NETWORK", transport: true, phase }));
+        throw markNoted(Object.assign(new Error(t("Could not reach DSH. Check that it is still running.")), { code: "NETWORK", transport: true, phase, cause: error }));
+      }
+      if (!response.ok) {
+        const status = response.status;
+        const transport = status >= 500 || status === 408;
+        const phase = transport ? DELIVERY_PHASE.DELIVERED_UNKNOWN : DELIVERY_PHASE.NOT_DELIVERED;
+        const error = Object.assign(new Error(hostText(`HTTP ${status}`)), {
+          code: `HTTP_${status}`,
+          status,
+          transport,
+          phase
+        });
+        noteClientError(endpoint, error);
+        throw error;
+      }
+      let result;
+      try {
+        result = await response.json();
+      } catch (error) {
+        if (error?.name === "AbortError") throw error;
+        const phase = DELIVERY_PHASE.DELIVERED_UNKNOWN;
+        noteClientError(endpoint, Object.assign(new Error(`invalid response: ${error?.message ?? error}`), { code: "NETWORK", transport: true, phase }));
+        throw markNoted(Object.assign(new Error(t("Lost connection while waiting for a response.")), { code: "NETWORK", transport: true, phase, cause: error }));
+      }
+      const hasStructuredError = result?.error !== null && typeof result?.error === "object" && !Array.isArray(result.error) && typeof result.error.code === "string" && result.error.code !== "";
+      if (result === null || typeof result !== "object" || Array.isArray(result) || typeof result.ok !== "boolean" || result.ok === false && !hasStructuredError || result.ok === true && endpoint === "send" && result.value !== true) {
+        const phase = DELIVERY_PHASE.DELIVERED_UNKNOWN;
+        const error = Object.assign(new Error(t("Lost connection while waiting for a response.")), { code: "NETWORK", transport: true, phase });
+        noteClientError(endpoint, error);
+        throw markNoted(error);
+      }
+      if (!result.ok) {
+        const code = result.error.code;
+        const message = hostText(result.error.message ?? "Request failed");
+        const transport = GATEWAY_TRANSPORT_CODES.has(code);
+        const phase = REFUSALS.has(code) ? DELIVERY_PHASE.NOT_DELIVERED : DELIVERY_PHASE.DELIVERED_UNKNOWN;
+        const error = Object.assign(
+          new Error(code === "bot/internal" ? `${message} ${t("Settings → Feedback has the details.")}` : message),
+          {
+            code,
+            ...transport ? { transport: true } : {},
+            phase,
+            ...result.error.details !== void 0 ? { details: result.error.details } : {}
+          }
+        );
+        if (!REFUSALS.has(code)) {
+          noteClientError(endpoint, Object.assign(new Error(result.error.message ?? "Request failed"), { code }));
+          markNoted(error);
+        }
+        throw error;
+      }
+      return result.value;
+    };
+  }
+});
+
 // src/shared/learning-answer.js
 function proposalPlacement(proposal, turns2) {
   const settled = proposal?.outcome !== void 0;
@@ -36349,9 +36504,38 @@ var init_read_page = __esm({
 // src/client/activity-bar-panel.js
 var activity_bar_panel_exports = {};
 __export(activity_bar_panel_exports, {
-  ActivityBarPanel: () => ActivityBarPanel
+  ActivityBarPanel: () => ActivityBarPanel,
+  activityBarRows: () => activityBarRows
 });
-function ActivityBarPanel({ model, sessionId, actions, onClose }) {
+function activityBarRows(snapshot, workPhrase2) {
+  return (snapshot?.rows ?? []).filter((row) => row.kind === "tool").slice(-3).reverse().map((row) => ({
+    seq: row.seq,
+    label: row.title ?? workPhrase2({ tool: row.name }),
+    name: row.name,
+    status: row.status,
+    step: row.step,
+    durationMs: Number.isFinite(row.startedAt) && Number.isFinite(row.endedAt) ? Math.max(0, row.endedAt - row.startedAt) : null
+  }));
+}
+function ActivityBarPanel({ model, sessionId, actions, onClose, workPhrase: workPhrase2, botId, onSnapshot }) {
+  const rows2 = activityBarRows(model.snapshot, workPhrase2);
+  (0, import_react133.useEffect)(() => {
+    const controller = new AbortController();
+    let timer3;
+    const load = async () => {
+      try {
+        const next = await call("session-page", { botActivity: { botId } }, controller.signal);
+        if (!controller.signal.aborted) onSnapshot(next);
+      } catch {
+      }
+      if (!controller.signal.aborted) timer3 = setTimeout(load, document.hidden ? 8e3 : 1500);
+    };
+    void load();
+    return () => {
+      controller.abort();
+      clearTimeout(timer3);
+    };
+  }, [botId, onSnapshot]);
   return (0, import_react133.createElement)(
     "div",
     { className: "bt-activity-bar-panel" },
@@ -36360,7 +36544,7 @@ function ActivityBarPanel({ model, sessionId, actions, onClose }) {
       { className: "bt-section-title" },
       model.step !== null ? t("Execution · Step {step}", { step: model.step }) : t("Execution")
     ),
-    model.rows.length ? (0, import_react133.createElement)("ol", { className: "bt-activity-panel-log" }, model.rows.map((row) => (0, import_react133.createElement)(
+    rows2.length ? (0, import_react133.createElement)("ol", { className: "bt-activity-panel-log" }, rows2.map((row) => (0, import_react133.createElement)(
       "li",
       { key: row.seq },
       (0, import_react133.createElement)("div", { className: "bt-activity-panel-title" }, row.label),
@@ -36387,6 +36571,7 @@ var import_react133;
 var init_activity_bar_panel = __esm({
   "src/client/activity-bar-panel.js"() {
     import_react133 = require("react");
+    init_api();
     init_i18n();
     init_text();
   }
@@ -36774,150 +36959,6 @@ __export(index_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(index_exports);
-
-// src/client/rpc-error.js
-var DELIVERY_PHASE = Object.freeze({
-  NOT_DELIVERED: "not-delivered",
-  DELIVERED_UNKNOWN: "delivered-unknown"
-});
-var TRANSPORT_ERROR_CODES = /* @__PURE__ */ new Set([
-  "NETWORK",
-  "HTTP_408",
-  "HTTP_500",
-  "HTTP_502",
-  "HTTP_503",
-  "HTTP_504",
-  "gateway/internal",
-  "gateway/timeout",
-  "gateway/unavailable",
-  "bot/network"
-]);
-var SERVER_HTTP_ERROR_CODE = /^HTTP_5\d\d$/;
-function isAbortError(error) {
-  return Boolean(error && error.name === "AbortError");
-}
-function isTransportFailure(error) {
-  if (!error || isAbortError(error)) return false;
-  if (error.transport === true) return true;
-  const code = typeof error.code === "string" ? error.code : "";
-  return TRANSPORT_ERROR_CODES.has(code) || SERVER_HTTP_ERROR_CODE.test(code);
-}
-function deliveryPhaseOf(error) {
-  if (isAbortError(error)) return DELIVERY_PHASE.NOT_DELIVERED;
-  if (error?.phase === DELIVERY_PHASE.NOT_DELIVERED || error?.phase === DELIVERY_PHASE.DELIVERED_UNKNOWN) {
-    return error.phase;
-  }
-  if (error?.code === "bot/unavailable" || error?.code === "bot/internal") return DELIVERY_PHASE.DELIVERED_UNKNOWN;
-  if (isTransportFailure(error)) return DELIVERY_PHASE.DELIVERED_UNKNOWN;
-  return DELIVERY_PHASE.NOT_DELIVERED;
-}
-function classifyRpcFailure(error) {
-  if (isAbortError(error)) {
-    return { code: null, transport: false, phase: DELIVERY_PHASE.NOT_DELIVERED, aborted: true };
-  }
-  const code = typeof error?.code === "string" && error.code !== "" ? error.code : null;
-  const transport = isTransportFailure(error);
-  const phase = deliveryPhaseOf(error);
-  return { code, transport, phase };
-}
-
-// src/client/api.js
-init_i18n();
-init_diagnostics();
-var ROUTE = "api/bot";
-var REFUSALS = /* @__PURE__ */ new Set([
-  "bot/refused",
-  "bot/invalid",
-  "bot/read-only",
-  "bot/not-found",
-  "bot/stale",
-  "bot/browser-off",
-  "bot/forbidden",
-  "bot/session-corrupt"
-]);
-var GATEWAY_TRANSPORT_CODES = /* @__PURE__ */ new Set(["gateway/internal", "gateway/timeout", "gateway/unavailable"]);
-var call = async (endpoint, payload, signal) => {
-  const offlineBeforeSend = typeof navigator !== "undefined" && navigator.onLine === false;
-  let response;
-  try {
-    response = await fetch(ROUTE, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ endpoint, payload: payload ?? null }),
-      signal
-    });
-  } catch (error) {
-    if (error?.name === "AbortError") throw error;
-    const phase = offlineBeforeSend ? DELIVERY_PHASE.NOT_DELIVERED : DELIVERY_PHASE.DELIVERED_UNKNOWN;
-    noteClientError(endpoint, Object.assign(new Error(`network error: ${error?.message ?? error}`), { code: "NETWORK", transport: true, phase }));
-    throw markNoted(Object.assign(new Error(t("Could not reach DSH. Check that it is still running.")), { code: "NETWORK", transport: true, phase, cause: error }));
-  }
-  if (!response.ok) {
-    const status = response.status;
-    const transport = status >= 500 || status === 408;
-    const phase = transport ? DELIVERY_PHASE.DELIVERED_UNKNOWN : DELIVERY_PHASE.NOT_DELIVERED;
-    const error = Object.assign(new Error(hostText(`HTTP ${status}`)), {
-      code: `HTTP_${status}`,
-      status,
-      transport,
-      phase
-    });
-    noteClientError(endpoint, error);
-    throw error;
-  }
-  let result;
-  try {
-    result = await response.json();
-  } catch (error) {
-    if (error?.name === "AbortError") throw error;
-    const phase = DELIVERY_PHASE.DELIVERED_UNKNOWN;
-    noteClientError(endpoint, Object.assign(new Error(`invalid response: ${error?.message ?? error}`), { code: "NETWORK", transport: true, phase }));
-    throw markNoted(Object.assign(new Error(t("Lost connection while waiting for a response.")), { code: "NETWORK", transport: true, phase, cause: error }));
-  }
-  const hasStructuredError = result?.error !== null && typeof result?.error === "object" && !Array.isArray(result.error) && typeof result.error.code === "string" && result.error.code !== "";
-  if (result === null || typeof result !== "object" || Array.isArray(result) || typeof result.ok !== "boolean" || result.ok === false && !hasStructuredError || result.ok === true && endpoint === "send" && result.value !== true) {
-    const phase = DELIVERY_PHASE.DELIVERED_UNKNOWN;
-    const error = Object.assign(new Error(t("Lost connection while waiting for a response.")), { code: "NETWORK", transport: true, phase });
-    noteClientError(endpoint, error);
-    throw markNoted(error);
-  }
-  if (!result.ok) {
-    const code = result.error.code;
-    const message = hostText(result.error.message ?? "Request failed");
-    const transport = GATEWAY_TRANSPORT_CODES.has(code);
-    const phase = REFUSALS.has(code) ? DELIVERY_PHASE.NOT_DELIVERED : DELIVERY_PHASE.DELIVERED_UNKNOWN;
-    const error = Object.assign(
-      new Error(code === "bot/internal" ? `${message} ${t("Settings → Feedback has the details.")}` : message),
-      {
-        code,
-        ...transport ? { transport: true } : {},
-        phase,
-        ...result.error.details !== void 0 ? { details: result.error.details } : {}
-      }
-    );
-    if (!REFUSALS.has(code)) {
-      noteClientError(endpoint, Object.assign(new Error(result.error.message ?? "Request failed"), { code }));
-      markNoted(error);
-    }
-    throw error;
-  }
-  return result.value;
-};
-function callKeepalive(endpoint, payload) {
-  try {
-    if (typeof fetch !== "function") return;
-    void fetch(ROUTE, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ endpoint, payload: payload ?? null }),
-      keepalive: true
-    }).catch(() => {
-    });
-  } catch {
-  }
-}
 
 // src/shared/inks.js
 var INKS = {
@@ -45156,6 +45197,7 @@ function requestWindowReload({ reload, onBlocked, onCancel } = {}) {
 }
 
 // src/client/team-core/drafts.js
+init_rpc_error();
 var pendingFailedByChat = /* @__PURE__ */ new Map();
 var heldFailedUrls = /* @__PURE__ */ new Set();
 var inFlightUrls = /* @__PURE__ */ new Set();
@@ -47213,6 +47255,7 @@ function dropSession(tabKey, sessionId) {
 // src/client/team-core/actions.js
 init_diagnostics();
 init_i18n();
+init_rpc_error();
 init_text();
 function sectionFoldWrites() {
   const saved = /* @__PURE__ */ new Map();
@@ -76266,6 +76309,7 @@ function runModeNotes({ bot, roster, target, agent }) {
 
 // src/client/agent-cards.js
 var import_react52 = require("react");
+init_api();
 init_icons();
 init_motion();
 init_i18n();
@@ -81146,6 +81190,7 @@ body[data-bt-effects=off] :is(.bt-swatch,.bt-look-theme){animation:none;transiti
 var import_react62 = require("react");
 var import_react_dom11 = require("react-dom");
 init_icons();
+init_api();
 init_motion();
 init_popup_ownership();
 init_overlay_hooks();
@@ -85749,6 +85794,7 @@ function useFold(text, { limit = FOLD_AT, whole: whole2, live: live2 = false, ma
 
 // src/client/session-mentions.js
 var import_react70 = require("react");
+init_api();
 var batches = /* @__PURE__ */ new Map();
 function request(sessionId, seq) {
   let batch = batches.get(sessionId);
@@ -88218,6 +88264,7 @@ async function* fileChunks(call2, target, options = {}) {
 // src/client/user-message.js
 var import_react75 = require("react");
 init_mentions();
+init_api();
 init_icons();
 init_file_rows();
 init_i18n();
@@ -88828,6 +88875,7 @@ var import_react_dom13 = require("react-dom");
 init_text();
 init_icons();
 init_i18n();
+init_api();
 init_motion();
 init_transcript_compaction();
 init_scroll_fade_measure();
@@ -90842,7 +90890,7 @@ function localActivityNote(raw, fallbackTool) {
 }
 function workPhrase(doing) {
   const { tool, said, note, target, switching, folder, title } = typeof doing === "string" ? { tool: doing } : doing ?? {};
-  if (typeof title === "string" && title.trim() !== "") return title.replace(/[\s.。…]+$/u, "");
+  if (typeof title == "string" && title.trim()) return title.replace(/[\s.。…]+$/u, "");
   if (switching) return folder === true ? t("Switching working folder") : t("Moving to a fresh conversation");
   const safeNote = typeof note === "string" && metaToolTextName(note.trim()) !== void 0 ? void 0 : note;
   const own = (said || safeNote)?.replace(/[\s.。…]+$/u, "");
@@ -91888,8 +91936,10 @@ var BotRow = memo(function BotRow2({ bot, roster, actions, useSessions, useBotCo
   const preparing = dmPrepRaw !== "";
   const activeRun = running || preparing;
   const dmWorkRaw = useReadPrep((work) => JSON.stringify(work.bots?.[id] ?? null));
-  const dmWork = (0, import_react80.useMemo)(() => JSON.parse(dmWorkRaw), [dmWorkRaw]);
-  const dmDoingEntry = dmWork && dmWork.roomId === void 0 ? dmWork : null;
+  const dmDoingEntry = (0, import_react80.useMemo)(() => {
+    const w = JSON.parse(dmWorkRaw);
+    return w?.roomId === void 0 ? w : null;
+  }, [dmWorkRaw]);
   const groups = useGroupWork(useWork, (rooms) => Object.entries(rooms).flatMap(([roomId, entries3]) => entries3.filter((entry) => entry.botId === id).map((entry) => ({ roomId, ...doingOf(entry) }))));
   const away = !activeRun && groups.length > 0;
   const failed = lastTurnFailed(bot, useSessions((list) => latestTurnOf(list, part)));
@@ -91905,7 +91955,7 @@ var BotRow = memo(function BotRow2({ bot, roster, actions, useSessions, useBotCo
   const runningDoing = preparing ? { tool: "capabilities", ...dmPrepRaw.startsWith("note:") ? { note: dmPrepRaw.slice(5) } : {} } : dmDoingEntry ?? dmDoing ?? "working";
   const runningSince = dmDoingEntry?.since;
   const runningLine = activeRun && !asks.blocking ? doingLine(runningDoing) : null;
-  const approvalWait = asks.blocking !== void 0 && ["approval", "computer", "secret", "connector", "mail", "learning"].includes(asks.blocking.kind);
+  const approvalWait = asks.blocking !== void 0 && /^(approval|computer|secret|connector|mail|learning)$/.test(asks.blocking.kind);
   const waitTitle = dmDoingEntry?.title ?? (dmDoingEntry ? workPhrase(dmDoingEntry) : null);
   const awayLine = away ? awayText(roster, groups[0], groups.length - 1) : "";
   const useReadWaits = useWork ?? useNullJson;
@@ -94964,6 +95014,7 @@ function SettingsTour({ tour, currentPage, dialogRef, hasProviders, onNavigate, 
 // src/client/quota-strip.js
 var import_react85 = require("react");
 var import_react_dom16 = require("react-dom");
+init_api();
 init_i18n();
 init_icons();
 init_overlay_hooks();
@@ -102853,6 +102904,7 @@ function KeptPrivateSection({ roster, actions, run: run2, Section: Section3, Row
 // src/client/local-agent-accounts.js
 var import_react100 = require("react");
 init_icons();
+init_api();
 init_i18n();
 var LOOPBACK = /* @__PURE__ */ new Set(["localhost", "127.0.0.1", "[::1]"]);
 function safeAuthUrl(value) {
@@ -103383,6 +103435,7 @@ function AccountRow({ account, readOnly = false, nested = false, quota = null, o
 // src/client/local-agents-page.js
 var import_react101 = require("react");
 init_icons();
+init_api();
 init_i18n();
 init_controls();
 function AgentForm({ initial, submit, close }) {
@@ -126127,14 +126180,8 @@ function activityBarModel({ doing = null, approvals = [], snapshot = null }) {
     title: doing ? workPhrase(doing) : t("Waiting for your approval"),
     step: Number.isInteger(step) ? step : null,
     since: waiting2 ? Math.min(...approvals.map((entry) => entry.at ?? Infinity)) : doing?.since,
-    rows: (snapshot?.rows ?? []).filter((row) => row.kind === "tool").slice(-3).reverse().map((row) => ({
-      seq: row.seq,
-      label: row.title ?? workPhrase({ tool: row.name }),
-      name: row.name,
-      status: row.status,
-      step: row.step,
-      durationMs: Number.isFinite(row.startedAt) && Number.isFinite(row.endedAt) ? Math.max(0, row.endedAt - row.startedAt) : null
-    }))
+    // Row shaping lives in the lazy panel (eager JS budget).
+    snapshot
   };
 }
 function ActivityBar({ bot, sessionId, useWork, actions }) {
@@ -126153,24 +126200,6 @@ function ActivityBar({ bot, sessionId, useWork, actions }) {
     setOpen(false);
     setSnapshot(null);
   }, [bot.id]);
-  (0, import_react134.useEffect)(() => {
-    if (!open) return void 0;
-    const controller = new AbortController();
-    let timer3;
-    const load = async () => {
-      try {
-        const next = await call("session-page", { botActivity: { botId: bot.id } }, controller.signal);
-        if (!controller.signal.aborted) setSnapshot(next);
-      } catch {
-      }
-      if (!controller.signal.aborted) timer3 = setTimeout(load, document.hidden ? 8e3 : 1500);
-    };
-    void load();
-    return () => {
-      controller.abort();
-      clearTimeout(timer3);
-    };
-  }, [open, bot.id]);
   const model = activityBarModel({ ...JSON.parse(raw), snapshot });
   if (!model) return null;
   const meta = [
@@ -126195,7 +126224,7 @@ function ActivityBar({ bot, sessionId, useWork, actions }) {
       (0, import_react134.createElement)("span", { className: "bt-activity-bar-meta" }, meta.flatMap((part, i) => i ? [" · ", part] : [part])),
       (0, import_react134.createElement)("span", { className: `bt-activity-bar-chev${open ? " bt-activity-bar-chev-open" : ""}`, "aria-hidden": true }, (0, import_react134.createElement)(ChevronDownIcon))
     ),
-    open && Panel ? (0, import_react134.createElement)(Panel, { model, sessionId, actions, onClose: () => setOpen(false) }) : null
+    open && Panel ? (0, import_react134.createElement)(Panel, { model, sessionId, actions, workPhrase, botId: bot.id, onSnapshot: setSnapshot, onClose: () => setOpen(false) }) : null
   );
 }
 
@@ -132968,6 +132997,7 @@ function drawerMenuKeys({ bot, room: room2, canBrowse, canTerminal, canFiles, ca
 
 // src/client/side-chat.js
 var import_react144 = require("react");
+init_api();
 init_i18n();
 init_icons();
 init_enter_key();
@@ -134762,6 +134792,7 @@ function presentedFileTarget(actionUrl) {
 
 // src/client/file-save.js
 var import_react148 = require("react");
+init_api();
 init_i18n();
 function SaveFileAction({ actionUrl, pending = false }) {
   const [busy, setBusy] = (0, import_react148.useState)(false);
@@ -135073,6 +135104,7 @@ ${shown}`, { axis: "y", ...QUICK_EDGES });
 
 // src/client/group-search.js
 var import_react150 = require("react");
+init_api();
 init_i18n();
 init_icons();
 init_text();
@@ -135296,6 +135328,7 @@ function GroupSearch({ room: room2, roster, token, actions }) {
 
 // src/client/group-activity.js
 var import_react151 = require("react");
+init_api();
 init_i18n();
 init_text();
 var STATUS = {
@@ -138032,6 +138065,7 @@ var DELEGATIONS_CSS = `
 
 // src/client/activity-panel.js
 var import_react159 = require("react");
+init_api();
 init_i18n();
 init_text();
 var STATUS2 = {
@@ -138769,6 +138803,7 @@ function openerBeforeOpen({ panel, active: active2 }) {
 
 // src/client/side-file-source.js
 var import_react161 = require("react");
+init_api();
 var POLL_MS3 = 2e3;
 var BACKOFF_MAX_MS = 3e4;
 var MERGE_MS = 400;
@@ -142680,6 +142715,7 @@ var OPENING_CSS = `
 
 // src/client/side-app-opens.js
 var import_react167 = require("react");
+init_api();
 init_text();
 function opensToClaim({ opens, current: current2, hidden, claimed }) {
   if (hidden || current2 === null || opens === null || typeof opens !== "object") return [];
@@ -145212,6 +145248,7 @@ function watchBotCompletions({ roster, sessions: sessions3, statuses, unread, ui
 
 // src/client/index.js
 var import_react172 = require("react");
+init_api();
 init_text();
 init_worker_result();
 init_i18n();
