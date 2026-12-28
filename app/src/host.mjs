@@ -129,7 +129,7 @@ async function bootHost(sendMessage = send) {
     // Fork no-auth switch (default on, hot-effective): wrap BrowserAuth
     // before the window URL is reported or the proxy starts, so the
     // window, Web access, and LAN access all honor it.
-    if (!installNoAuthGate(connection)) {
+    if (!installNoAuthGate(connection, process.env, ctx.get('connection:authentication'))) {
       process.stderr.write('ds-bot: no-auth gate not installed (unexpected connection shape); token login applies\n')
     }
     // Fork Web/LAN access switches: fixed-port proxy beside the window's

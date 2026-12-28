@@ -16,13 +16,16 @@ RUN corepack enable \
     && npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" \
         --allow-scripts=@deepseek-ai/dsh-subprocess-local,node-pty,koffi,@google/genai,protobufjs
 
-# Fork patch: no-login access switch. isAuthenticated() consults the
-# persisted fork setting (/data/bot/no-auth.json, written by the Settings
-# switch) on every request: enabled (the default) serves the index and
-# hands every request the owner Peer with no launch-token exchange;
-# disabled falls through to DSH's original token/cookie check. The switch
-# is hot — no container restart. DS_BOT_NO_AUTH=0 forces the gate back on.
-RUN node -e 'const fs = require("fs"); const p = "/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-client-connection/lib/index.js"; const s = fs.readFileSync(p, "utf8"); const re = /isAuthenticated\(request, secure = false\) \{\n\t\treturn this\.authenticate\(request, secure\)\?\.version === COOKIE_PAYLOAD_VERSION;\n\t\}/; const gate = "isAuthenticated(request, secure = false) {\n\t\ttry { if (process.env.DS_BOT_NO_AUTH !== \"0\") { const f = process.getBuiltinModule(\"node:fs\"); let on = true; try { on = JSON.parse(f.readFileSync(process.env.DS_BOT_NO_AUTH_FILE || \"/data/bot/no-auth.json\", \"utf8\")).enabled !== false; } catch {} if (on) return true; } } catch {}\n\t\treturn this.authenticate(request, secure)?.version === COOKIE_PAYLOAD_VERSION;\n\t}"; const r = s.replace(re, gate); if (r === s) throw new Error("auth patch did not match"); fs.writeFileSync(p, r);'
+# Fork patch: no-login access switch. DSH 0.4 replaced
+# BrowserAuth.isAuthenticated with a credential-provider registry
+# (connection:authentication); register a provider in the connection
+# service constructor that consults the persisted fork setting
+# (/data/bot/no-auth.json, written by the Settings switch) on every
+# request: enabled (the default) hands every request the owner Peer with
+# no launch-token exchange; disabled declines, so DSH's original
+# token/cookie provider applies. The switch is hot — no container
+# restart. DS_BOT_NO_AUTH=0 forces the gate back on.
+RUN node -e 'const fs = require("fs"); const p = "/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-client-connection/lib/index.js"; const s = fs.readFileSync(p, "utf8"); const anchor = "this.browserPeer = new Peer(ctx, { principal: { kind: \"owner\" } });"; const gate = anchor + "\n\t\tthis.authentication.register({ authenticate: () => { try { if (process.env.DS_BOT_NO_AUTH !== \"0\") { const f = process.getBuiltinModule(\"node:fs\"); let on = true; try { on = JSON.parse(f.readFileSync(process.env.DS_BOT_NO_AUTH_FILE || \"/data/bot/no-auth.json\", \"utf8\")).enabled !== false; } catch {} if (on) return this.browserPeer; } } catch {} return undefined; } });"; if (!s.includes(anchor) || s.includes("DS_BOT_NO_AUTH_FILE")) throw new Error("auth patch did not match"); fs.writeFileSync(p, s.replace(anchor, gate));'
 
 COPY ds-bot/ /src/ds-bot/
 

@@ -119,3 +119,29 @@ test('no-auth gate: unexpected connection shape leaves token login untouched', a
   assert.equal(auth.isAuthenticated({ headers: {} }), false)
   rmSync(home, { recursive: true, force: true })
 })
+
+test('no-auth gate: DSH 0.4 provider registry admits owner peer only while on', async (t) => {
+  const { installNoAuthGate } = await import('../src/web-access.mjs')
+  const home = mkdtempSync(join(tmpdir(), 'ds-bot-no-auth-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const env = { DSH_HOME: home }
+  const peer = { principal: { kind: 'owner' } }
+  const providers = []
+  const authentication = { register: provider => { providers.push(provider); return () => {} } }
+  assert.equal(installNoAuthGate({ browserPeer: peer }, env, authentication), true)
+  assert.equal(providers.length, 1)
+  // Default on: owner peer, no token.
+  assert.equal(providers[0].authenticate({}), peer)
+  // Switch off: declines so the token provider applies; hot-effective.
+  mkdirSync(join(home, 'bot'), { recursive: true })
+  writeFileSync(join(home, 'bot', 'no-auth.json'), JSON.stringify({ enabled: false }))
+  assert.equal(providers[0].authenticate({}), undefined)
+  writeFileSync(join(home, 'bot', 'no-auth.json'), JSON.stringify({ enabled: true }))
+  assert.equal(providers[0].authenticate({}), peer)
+  // Installing twice registers once.
+  assert.equal(installNoAuthGate({ browserPeer: peer }, env, authentication), true)
+  assert.equal(providers.length, 1)
+  // Unexpected shapes leave token login untouched.
+  assert.equal(installNoAuthGate({}, env, { register: () => {} }), false)
+  assert.equal(installNoAuthGate({ browserPeer: peer }, env, {}), false)
+})

@@ -44,12 +44,31 @@ export function readNoAuth(env = process.env) {
   }
 }
 
-// Wrap the connection service's BrowserAuth so every surface the desktop
-// host serves — the window's loopback origin and the Web/LAN proxy, which
-// forwards to the same server — honors the switch. This is the runtime
-// twin of the Docker image's isAuthenticated patch. Returns false (token
-// login untouched) when the connection shape is not the expected one.
-export function installNoAuthGate(connection, env = process.env) {
+// Admit the owner Peer without a token while the switch is on, on every
+// surface the desktop host serves — the window's loopback origin and the
+// Web/LAN proxy, which forwards to the same server. DSH 0.4 replaced
+// BrowserAuth.isAuthenticated with a credential-provider registry
+// (connection:authentication): register a provider that returns the
+// connection's owner Peer while the switch is on and declines (undefined)
+// while it is off, so token login applies untouched. This is the runtime
+// twin of the Docker image's provider patch. Returns false (token login
+// untouched) when neither shape is the expected one.
+export function installNoAuthGate(connection, env = process.env, authentication = undefined) {
+  if (authentication !== null && typeof authentication === 'object'
+    && typeof authentication.register === 'function'
+    && connection !== null && typeof connection === 'object'
+    && connection.browserPeer !== null && typeof connection.browserPeer === 'object') {
+    if (authentication.__dsBotNoAuthGate === true) return true
+    try {
+      authentication.register({
+        authenticate: () => (readNoAuth(env) ? connection.browserPeer : undefined),
+      })
+    } catch {
+      return false
+    }
+    authentication.__dsBotNoAuthGate = true
+    return true
+  }
   const auth = connection?.browserAuth
   if (auth === null || typeof auth !== 'object' || typeof auth.isAuthenticated !== 'function') return false
   if (auth.__dsBotNoAuthGate === true) return true
