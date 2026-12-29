@@ -6,8 +6,6 @@ import { currentPart, latestMemoryChange } from './text.js'
 import { ArrowUpIcon, CloseIcon, ArrowDownIcon, MemoryIcon, SearchIcon } from './icons.js'
 import { botPendingOf, dmMarkState, lastTurnFailed, latestTurnOf, useBotApprovals, useBotHandoff, useBotPreparing, BotAvatar, RoomAvatar } from './mark.js'
 import { AgentBadge } from './agent-badge.js'
-import { ActivityIndicator } from './activity-row.js'
-import { ActivityBar } from './activity-bar.js'
 import { clockLabel, EarlierParts, newDividerIn, openingTurn, subscribeNewDividers, unseenSince } from './cells.js'
 import { syncHostAncestors } from './chat-room.js'
 import { GoalIsland, goalView } from './goal.js'
@@ -22,6 +20,21 @@ import { WorkerIslandPod } from './worker-island.js'
 import { viewBottom } from './motion.js'
 import { botTintStyle } from '../shared/theme-palette.js'
 import { t } from './i18n.js'
+
+// Fork: the activity bar and the transcript-tail activity indicator only show
+// while a Bot works, so both load on demand instead of in the eager bundle
+// (upstream trimmed first load to just under its 1350 KiB budget).
+const lazyActivity = load => props => {
+  const [Loaded, setLoaded] = useState(null)
+  useEffect(() => {
+    let live = true
+    load().then(component => { if (live) setLoaded(() => component) }, () => {})
+    return () => { live = false }
+  }, [])
+  return Loaded ? h(Loaded, props) : null
+}
+const ActivityBar = lazyActivity(() => import('./activity-bar.js').then(mod => mod.ActivityBar))
+const ActivityIndicator = lazyActivity(() => import('./activity-row.js').then(mod => mod.ActivityIndicator))
 
 // -------------------------------------------------------------------------
 // Conversation header
