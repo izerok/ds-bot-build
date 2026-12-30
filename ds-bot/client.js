@@ -91744,7 +91744,7 @@ body[data-bt-effects=off] :is(.bt-spin,.bt-model-spin,.bt-mem-spin,.bt-loading-s
 .bt-activity-bar-wait .bt-activity-bar-row{border-color:color-mix(in srgb,var(--bt-star) 55%,transparent)}
 .bt-activity-bar-title{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
 .bt-activity-bar-meta{flex:none;display:inline-flex;gap:4px;color:var(--bt-ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
-.bt-activity-bar-chev{flex:none;display:inline-flex;color:var(--bt-ink-3);transition:transform .15s ease}
+.bt-activity-bar-chev{flex:none;display:inline-flex;color:var(--bt-ink-3);transition:${spring(SPRING_TAP, "transform")}}
 .bt-activity-bar-chev-open{transform:rotate(180deg)}
 .bt-activity-bar-panel{margin-top:6px;padding:12px 14px;border:.5px solid var(--bt-glass-rim);border-radius:16px;background:var(--bt-glass-bg);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:var(--bt-glass-shadow);color:var(--bt-ink);display:grid;gap:8px;max-height:min(420px,60vh);overflow:auto}
 .bt-activity-bar-all{justify-self:start;border:0;background:none;padding:2px 0;color:var(--bt-accent);font:inherit;font-size:13px;cursor:pointer}
