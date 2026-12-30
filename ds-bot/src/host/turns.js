@@ -3008,6 +3008,16 @@ export function install(rt) {
   // DSH tool/call events: mirror them onto the live turn so the group clock, work
   // grace, tool count and status views see what the CLI is doing.
   const noteLocalAgentEvent = (id, event) => {
+    if (rt.workerOwners?.has(id)) {
+      if (event?.type === 'idle' || event?.type === 'thought') rt.noteWorkerActivity?.(id, undefined, event.type === 'thought')
+      else if ((event?.type === 'activity' || event?.type === 'status') && event.team !== true) {
+        const text = String(event.text ?? '').replace(/^\s*▸\s*/, '').trim()
+        const shown = event.team !== false && localTeamCall(text) ? '' : rt.redactWorkerText?.(id, text) ?? text
+        const doing = localActivityOf(shown)
+        if (doing !== undefined) rt.noteWorkerActivity?.(id, event.waiting === true ? { ...doing, waiting: true } : doing, false, event.type === 'activity' ? text : undefined)
+      }
+      return
+    }
     const entry = live.get(id)
     if (entry?.turn === undefined || event === undefined) return
     entry.local = true
@@ -3371,19 +3381,22 @@ export function install(rt) {
   // when it has none, `titleKey`/`summary` ride along internally and the
   // channel's decorateWorkTitles swaps in the model-written title and strips
   // them before anything leaves the host (activity-titles.js).
-  const doingOf = (entry, sessionId) => {
+  // `redact` is a Worker's own scope (upstream): secrets go before a cut could
+  // leave half of one, and the fork title/step stay out of the Worker view.
+  const doingOf = (entry, sessionId, redact) => {
     const [callId, call] = [...(entry.calls?.entries() ?? [])].at(-1) ?? []
     const group = sessionId !== undefined && rt.groupOwners.has(sessionId)
-    const sanitize = value => rt.redactGroupVault?.(group ? sessionId : undefined, value) ?? value
-    const step = Number.isInteger(entry.stepNo) ? { step: entry.stepNo } : {}
+    const sanitize = redact === undefined ? value => rt.redactGroupVault?.(group ? sessionId : undefined, value) ?? value
+      : value => (typeof value === 'string' ? redact(value) : value)
+    const step = redact === undefined && Number.isInteger(entry.stepNo) ? { step: entry.stepNo } : {}
     if (call === undefined) {
       if (entry.localDoing === undefined) return { ...step }
       const { since, ...local } = entry.localDoing
-      const title = titleFromAssistantText(sanitize(local.note))
-      return { ...sanitize(local), ...step, ...(title ? { title } : {}), ...(Number.isFinite(since) ? { toolSince: since } : {}) }
+      const title = redact === undefined ? titleFromAssistantText(sanitize(local.note)) : undefined
+      return { ...(redact === undefined ? sanitize(local) : { ...local, note: sanitize(local.note) }), ...step, ...(title ? { title } : {}), ...(Number.isFinite(since) ? { toolSince: since } : {}) }
     }
     const toolSince = Number.isFinite(call.since) ? { toolSince: call.since } : {}
-    if (group && (call.name === 'request_secret' || call.name === VAULT_SHELL_TOOL)) return { tool: call.name, ...toolSince, ...step }
+    if ((group || redact !== undefined) && (call.name === 'request_secret' || call.name === VAULT_SHELL_TOOL)) return { tool: call.name, ...toolSince, ...step }
     const said = sanitize(entry.step)?.replace(/\s+/g, ' ').trim().slice(0, 160)
     let args
     try { args = JSON.parse(call.args || '{}') } catch { args = {} }
@@ -3394,7 +3407,7 @@ export function install(rt) {
     let site
     try { site = url && new URL(url).host } catch { site = undefined }
     const target = path?.split(/[\\/]/).filter(Boolean).at(-1) ?? first(['query', 'pattern']) ?? site
-    const title = titleFromAssistantText(note) ?? titleFromAssistantText(said)
+    const title = redact === undefined ? titleFromAssistantText(note) ?? titleFromAssistantText(said) : undefined
     const naming = title === undefined && sessionId !== undefined && callId !== undefined && call.name !== 'request_secret'
       ? { titleKey: `${sessionId}:${entry.turn}:${callId}`, summary: argumentSummary(call.name, call.args, sanitize) }
       : {}
